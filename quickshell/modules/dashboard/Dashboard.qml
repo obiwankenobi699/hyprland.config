@@ -10,6 +10,7 @@ Scope {
     property bool dashOpen: false
     property string page: "home"
     property string displayMode: "standard"
+    property bool showControls: false
 
     Process {
         id: displayModeRead
@@ -36,9 +37,10 @@ Scope {
         visible: dashScope.dashOpen
         title: "quickshell-dashboard"
         color: "transparent"
-        implicitWidth: 1480
-        implicitHeight: 820
-        minimumSize: Qt.size(1280, 720)
+        implicitWidth: Math.min(1480, (screen ? screen.width : 1920) - 48)
+        implicitHeight: Math.min(820, (screen ? screen.height : 1080) - 80)
+        minimumSize: Qt.size(720, 600)
+        readonly property bool compact: width < 1300
 
         SystemClock { id: clock; precision: SystemClock.Seconds }
 
@@ -55,14 +57,57 @@ Scope {
             context: Qt.WindowShortcut
             onActivated: appLauncher.focusSearch()
         }
+        Shortcut {
+            sequence: "Ctrl+Tab"
+            context: Qt.WindowShortcut
+            enabled: win.compact && dashScope.page === "home"
+            onActivated: {
+                dashScope.showControls = !dashScope.showControls;
+                sidebarToggle.forceActiveFocus();
+            }
+        }
 
-        RowLayout {
+        Button {
+            id: sidebarToggle
+            visible: win.compact && dashScope.page === "home"
+            anchors.top: parent.top
+            anchors.left: parent.left
+            width: 330
+            height: 38
+            text: dashScope.showControls ? "Show system overview" : "Show controls & calendar"
+            focusPolicy: Qt.StrongFocus
+            ToolTip.visible: hovered
+            ToolTip.text: "Switch sidebar · Ctrl+Tab"
+            onClicked: dashScope.showControls = !dashScope.showControls
+            background: Rectangle {
+                radius: 10
+                color: sidebarToggle.hovered ? Theme.bg3 : Theme.surface
+                border.color: sidebarToggle.activeFocus ? Theme.focus : Theme.border
+                border.width: sidebarToggle.activeFocus ? 2 : 1
+            }
+            contentItem: Text {
+                text: sidebarToggle.text
+                color: Theme.fg
+                font.family: Theme.font
+                font.pixelSize: 12
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+        }
+
+        GridLayout {
             visible: dashScope.page === "home"
             anchors.fill: parent
-            spacing: 16
+            anchors.topMargin: win.compact ? 48 : 0
+            columns: win.compact ? 2 : 3
+            columnSpacing: 16
+            rowSpacing: 0
 
             Rectangle {
-                Layout.preferredWidth: 360
+                visible: !win.compact || !dashScope.showControls
+                Layout.row: 0
+                Layout.column: 0
+                Layout.preferredWidth: win.compact ? 330 : 360
                 Layout.fillHeight: true
                 radius: 18
                 color: Theme.surface
@@ -110,7 +155,7 @@ Scope {
                                     : "SYSTEM ONLINE · " + statsPanel.insight
                                 color: dashScope.displayMode === "bw" ? Theme.orange : Theme.green
                                 font.family: Theme.font
-                                font.pixelSize: 9
+                                font.pixelSize: 12
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true
                             }
@@ -130,7 +175,7 @@ Scope {
                                 text: (h < 12 ? "GOOD MORNING" : h < 18 ? "GOOD AFTERNOON" : "GOOD EVENING")
                                 color: Theme.orange
                                 font.family: Theme.font
-                                font.pixelSize: 10
+                                font.pixelSize: 12
                                 font.bold: true
                                 font.letterSpacing: 1
                             }
@@ -176,6 +221,8 @@ Scope {
 
             AppLauncher {
                 id: appLauncher
+                Layout.row: 0
+                Layout.column: 1
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 active: dashScope.dashOpen && dashScope.page === "home"
@@ -186,6 +233,9 @@ Scope {
             }
 
             Rectangle {
+                visible: !win.compact || dashScope.showControls
+                Layout.row: 0
+                Layout.column: win.compact ? 0 : 2
                 Layout.preferredWidth: 330
                 Layout.fillHeight: true
                 radius: 18
@@ -248,14 +298,16 @@ Scope {
                                     text: "NOTIFICATIONS"
                                     color: Theme.fg
                                     font.family: Theme.font
-                                    font.pixelSize: 11
+                                    font.pixelSize: 12
                                     font.bold: true
                                 }
                                 Text {
                                     text: "View history and media alerts"
                                     color: Theme.gray
                                     font.family: Theme.font
-                                    font.pixelSize: 9
+                                    font.pixelSize: 12
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
                                 }
                             }
                             Text { text: "›"; color: Theme.gray; font.pixelSize: 20 }
@@ -276,7 +328,7 @@ Scope {
                         text: "QUICK LAUNCH"
                         color: Theme.gray
                         font.family: Theme.font
-                        font.pixelSize: 10
+                        font.pixelSize: 12
                         font.bold: true
                     }
                     RowLayout {

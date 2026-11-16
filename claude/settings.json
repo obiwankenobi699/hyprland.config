@@ -1,4 +1,5 @@
 {
+  "model": "opus[1m]",
   "hooks": {
     "SessionStart": [
       {
@@ -40,6 +41,5 @@
   "outputStyle": "Gruvbox Rich",
   "effortLevel": "high",
   "tui": "fullscreen",
-  "theme": "custom:obi",
-  "model": "opus"
+  "theme": "custom:obi"
 }

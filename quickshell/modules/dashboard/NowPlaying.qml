@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import Quickshell
-import Quickshell.Io
+import Quickshell.Services.Mpris
 import "."
 
 Item {
@@ -10,31 +10,12 @@ Item {
     implicitHeight: 60
     property bool active: true
 
-    property string status: ""
-    property string artist: ""
-    property string title: ""
-    property string artUrl: ""
-    readonly property bool hasPlayer: np.title.length > 0
-
-    Process {
-        id: proc
-        command: ["bash", "-lc", "playerctl metadata --format '{{status}}\\t{{artist}}\\t{{title}}\\t{{mpris:artUrl}}' 2>/dev/null"]
-        stdout: StdioCollector {
-            id: c
-            onStreamFinished: {
-                const t = c.text.trim();
-                if (t.length === 0) { np.status = ""; np.artist = ""; np.title = ""; np.artUrl = ""; }
-                else {
-                    const p = t.split("\t");
-                    np.status = p[0] || ""; np.artist = p[1] || "";
-                    np.title = p[2] || ""; np.artUrl = p[3] || "";
-                }
-            }
-        }
-    }
-    Timer { interval: 1000; running: np.active; repeat: true; triggeredOnStart: true; onTriggered: proc.running = true }
-
-    function ctl(cmd) { Quickshell.execDetached(["bash", "-lc", "playerctl " + cmd]); }
+    readonly property var player: Mpris.players.values.find(p => p.isPlaying)
+        || Mpris.players.values[0] || null
+    readonly property string artist: player ? player.trackArtist : ""
+    readonly property string title: player ? player.trackTitle || player.identity : ""
+    readonly property string artUrl: player ? player.trackArtUrl : ""
+    readonly property bool hasPlayer: player !== null
 
     // ── Active player ──
     Rectangle {
@@ -78,9 +59,9 @@ Item {
                     font.pixelSize: 11; elide: Text.ElideRight; Layout.fillWidth: true
                 }
             }
-            MediaBtn { glyph: "󰒮"; label: "Previous"; onClicked: np.ctl("previous") }
-            MediaBtn { glyph: np.status === "Playing" ? "󰏤" : "󰐊"; label: np.status === "Playing" ? "Pause" : "Play"; onClicked: np.ctl("play-pause") }
-            MediaBtn { glyph: "󰒭"; label: "Next"; onClicked: np.ctl("next") }
+            MediaBtn { glyph: "󰒮"; label: "Previous"; enabled: np.hasPlayer && np.player.canGoPrevious; onClicked: np.player.previous() }
+            MediaBtn { glyph: np.hasPlayer && np.player.isPlaying ? "󰏤" : "󰐊"; label: np.hasPlayer && np.player.isPlaying ? "Pause" : "Play"; enabled: np.hasPlayer && np.player.canTogglePlaying; onClicked: np.player.togglePlaying() }
+            MediaBtn { glyph: "󰒭"; label: "Next"; enabled: np.hasPlayer && np.player.canGoNext; onClicked: np.player.next() }
         }
     }
 
@@ -102,6 +83,8 @@ Item {
         property string glyph: ""
         property string label: ""
         text: label
+        Accessible.name: label
+        opacity: enabled ? 1 : 0.4
         implicitWidth: 34
         implicitHeight: 34
         focusPolicy: Qt.StrongFocus

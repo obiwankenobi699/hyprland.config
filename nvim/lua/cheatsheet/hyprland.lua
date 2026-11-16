@@ -10,6 +10,7 @@ return {
       { "SUPER + R", "App Launcher" },
       { "SUPER + S", "Screenshot" },
       { "SUPER + D", "Dashboard (Quickshell)" },
+      { "CTRL + TAB", "Dashboard: switch compact sidebar (narrow windows only)" },
     }
   },
   {

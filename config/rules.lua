@@ -41,7 +41,7 @@ return function()
         float = true,
         center = true,
         rounding = 18,
-        size = { 1480, 820 },
+        -- Dashboard.qml sizes itself to the output and offers compact sidebars.
         opacity = "1.0 override 1.0 override 1.0 override",
         opaque = true,
         stay_focused = true,

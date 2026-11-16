@@ -48,6 +48,32 @@ This configuration follows a single-source-of-truth approach where all configura
 
 ## Recent Changes
 
+### Workbench UX (November 2026)
+
+- Transparency, wallpaper, inactive dimming, and window effects are preserved.
+- Waybar shows workspace names/numbers, a centered clock, and visible volume/mute status.
+- `SUPER+D` opens the workbench: Projects opens the existing cockpit picker,
+  Agents opens its monitor, Review diff opens the existing diff panel, and Resume
+  attaches to a selected running tmux session. Selecting a session does not start jobs.
+- The app grid initially shows favorites; search always covers all applications.
+  All apps / Favorites switches the unfiltered view. Existing `Ctrl+K`, arrow,
+  Enter, and Escape navigation remains available.
+- Dashboard size follows the output. Below 1300 px, a sidebar button switches
+  between system overview and controls/calendar while keeping the launcher available.
+  `Ctrl+Tab` switches that compact sidebar without moving the application panel;
+  the shortcut is local to the dashboard and leaves focus on the sidebar button.
+  The configured portrait display is 1200 px wide; external-monitor behavior still
+  needs a physical display check.
+- Media metadata and controls use native MPRIS updates instead of launching
+  `playerctl` every second.
+- Cockpit discovery includes `.git` files used by linked worktrees. New session
+  names include a canonical-path hash to distinguish same-named projects. Old
+  basename sessions are reused only when their recorded/current project matches;
+  no existing sessions are renamed or removed. Escape cancels the project picker.
+- SwayNC is started through its systemd user service after importing the Wayland
+  environment, sharing ownership with D-Bus activation instead of starting a second
+  unmanaged daemon. Portal routing is unchanged.
+
 ### Hybrid GPU, Power/Fan Controls, Dashboard & Theme Consistency
 
 **GPU (HP Victus — Intel iGPU + NVIDIA RTX 3050)**

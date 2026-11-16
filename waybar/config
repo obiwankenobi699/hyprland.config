@@ -6,19 +6,13 @@
     "margin-left": 16,
     "margin-right": 16,
     "modules-left": ["custom/dashboard", "hyprland/workspaces", "hyprland/submap"],
-    "modules-center": ["custom/shell"],
-    "modules-right": ["clock", "custom/updates", "custom/fanmax", "custom/notification", "custom/powerprofile", "pulseaudio", "battery", "network", "tray", "custom/power"],
+    "modules-center": ["clock"],
+    "modules-right": ["custom/updates", "custom/fanmax", "custom/notification", "custom/powerprofile", "pulseaudio", "battery", "network", "tray", "custom/power"],
 
     "custom/dashboard": {
         "format": "󰣇",
         "tooltip": false,
         "on-click": "qs ipc call dashboard toggle"
-    },
-
-    "custom/shell": {
-        "format": "󰆍  │  ~",
-        "tooltip": false,
-        "on-click": "kitty"
     },
 
     "custom/updates": {
@@ -57,12 +51,7 @@
     "hyprland/workspaces": {
         "disable-scroll": true,
         "all-outputs": true,
-        "format": "{icon}",
-        "format-icons": {
-            "1": "●", "2": "●", "3": "●", "4": "●", "5": "●",
-            "6": "●", "7": "●", "8": "●", "9": "●", "10": "●",
-            "urgent": "●", "focused": "●", "default": "●"
-        }
+        "format": "{name}"
     },
 
     "hyprland/submap": {
@@ -104,20 +93,20 @@
     },
 
     "pulseaudio": {
-        "format": "{icon}",
-        "format-bluetooth": "{icon}",
-        "format-bluetooth-muted": " {icon}",
-        "format-muted": " {format_source}",
+        "format": "{icon} {volume}%",
+        "format-bluetooth": "󰂯 {icon} {volume}%",
+        "format-bluetooth-muted": "󰂯 󰝟",
+        "format-muted": "󰝟 Muted",
         "format-source": " {volume}%",
         "format-source-muted": "",
         "format-icons": {
-            "headphone": "",
-            "hands-free": "",
-            "headset": "",
-            "phone": "",
-            "portable": "",
-            "car": "",
-            "default": ["", "", ""]
+            "headphone": "󰋋",
+            "hands-free": "󰋎",
+            "headset": "󰋎",
+            "phone": "󰏲",
+            "portable": "󰏲",
+            "car": "󰄋",
+            "default": ["󰕿", "󰖀", "󰕾"]
         },
         "tooltip-format": "Volume {volume}%",
         "on-click": "pactl set-sink-mute @DEFAULT_SINK@ toggle",

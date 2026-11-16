@@ -21,10 +21,10 @@ ROOTS=("$HOME/Main" "$HOME/Rice" "$HOME/PycharmProjects" "$HOME/.config")
 # repos (skipping hidden dirs), plus the hypr config itself
 mapfile -t projects < <(
     for r in "${ROOTS[@]}"; do
-        [ -d "$r" ] && find "$r" -maxdepth 3 -type d -name .git -prune 2>/dev/null \
+        [ -d "$r" ] && find "$r" -maxdepth 3 -name .git \( -type d -o -type f \) -prune 2>/dev/null \
             | sed 's,/\.git$,,'
     done
-    find "$HOME" -maxdepth 2 -type d -name .git -not -path "$HOME/.*" 2>/dev/null \
+    find "$HOME" -maxdepth 2 -name .git \( -type d -o -type f \) -not -path "$HOME/.*" -prune 2>/dev/null \
         | sed 's,/\.git$,,'
     printf '%s\n' "$HOME/.config/hypr"
 )
@@ -35,9 +35,12 @@ mapfile -t projects < <(printf '%s\n' "${projects[@]}" | awk 'NF && !seen[$0]++'
 if command -v fzf >/dev/null 2>&1; then
     # --print-query: line 1 = whatever you typed, line 2 = the highlighted match.
     # Prefer a real match; otherwise fall back to the typed path → custom dirs work.
+    picker_status=0
     out=$(printf '%s\n' "${projects[@]}" | sed "s,$HOME,~," \
         | fzf --print-query --prompt='project (type a path for custom) ❯ ' \
-              --height=40% --reverse --border)
+              --height=40% --reverse --border) || picker_status=$?
+    # Status 1 can still contain a typed custom path; 130 means cancelled.
+    case "$picker_status" in 0|1) ;; *) exit 0 ;; esac
     query=$(printf '%s\n' "$out" | sed -n 1p)
     pick=$(printf '%s\n' "$out" | sed -n 2p)
     proj="${pick:-$query}"
@@ -56,8 +59,23 @@ fi
 [ -z "$proj" ]   && { echo "no project chosen"; exit 1; }
 [ -d "$proj" ]   || { echo "not a directory: $proj"; exit 1; }
 
-# tmux session name = sanitized basename
-name=$(basename "$proj" | tr -c 'a-zA-Z0-9_' '_')
+# Canonical identity keeps same-named repositories and worktrees independent.
+proj=$(realpath -e -- "$proj") || exit 1
+project_label=$(basename "$proj" | tr -c 'a-zA-Z0-9_' '_')
+project_hash=$(printf '%s' "$proj" | sha256sum)
+name="${project_label}-${project_hash:0:12}"
+
+# Reuse an old basename session only when its cockpit actually belongs here.
+# Do not rename or kill existing sessions, which may have attached clients.
+if ! tmux has-session -t "=$name" 2>/dev/null; then
+    legacy_path=$(tmux show-options -qv -t "=$project_label" @cockpit_project 2>/dev/null)
+    if [ -z "$legacy_path" ]; then
+        legacy_path=$(tmux display-message -p -t "=$project_label:dev" '#{pane_current_path}' 2>/dev/null)
+    fi
+    if [ -n "$legacy_path" ] && [ "$(realpath -e -- "$legacy_path" 2>/dev/null)" = "$proj" ]; then
+        name=$project_label
+    fi
+fi
 
 attach() {
     if [ -n "$TMUX" ]; then
@@ -109,6 +127,7 @@ else
     claude_pane=$(tmux new-session -d -s "$name" -c "$proj" -n "$window" -e CC_COCKPIT=1 -P -F '#{pane_id}')
 fi
 tmux set-option -w -t "$name:$window" remain-on-exit on
+tmux set-option -t "$name" @cockpit_project "$proj"
 
 # Capture pane IDs rather than assuming numeric indexes. The active tmux
 # configuration uses pane-base-index 1, and pane IDs remain stable as splits

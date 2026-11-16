@@ -1,10 +1,6 @@
 return function()
-    -- NVIDIA is the primary renderer; Intel remains available for the internal panel.
-    hl.env("AQ_DRM_DEVICES", "/dev/dri/card0:/dev/dri/card1")
-    hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
-    hl.env("GBM_BACKEND", "nvidia-drm")
-    hl.env("LIBVA_DRIVER_NAME", "nvidia")
-    hl.env("NVD_BACKEND", "direct")
+    -- Intel is the primary renderer; NVIDIA remains available for per-app offload.
+    hl.env("AQ_DRM_DEVICES", "/dev/dri/card1:/dev/dri/card0")
 
     hl.env("XCURSOR_THEME", "Gruvbox-Retro")
     hl.env("XCURSOR_SIZE", "24")
