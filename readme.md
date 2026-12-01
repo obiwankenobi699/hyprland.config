@@ -70,6 +70,14 @@ This configuration follows a single-source-of-truth approach where all configura
   names include a canonical-path hash to distinguish same-named projects. Old
   basename sessions are reused only when their recorded/current project matches;
   no existing sessions are renamed or removed. Escape cancels the project picker.
+- `SUPER+SHIFT+D` opens the tmux cockpit picker for Claude or Codex, then a
+  project. Each agent gets a separate session for the same project. The right pane
+  shows shared Git state and tasks; Claude also shows its hook-based activity and
+  cost metrics. Codex shows Git changes because it does not use the Claude hooks.
+  Codex tasks are stored in `~/.codex/tasks.md`. `Alt+Space` opens the cockpit
+  command palette; Claude-only prompt recall and cost items stay in Claude sessions.
+  A restored session is reused only when its running agent matches the choice;
+  a failed dashboard pane is restarted without replacing the agent conversation.
 - SwayNC is started through its systemd user service after importing the Wayland
   environment, sharing ownership with D-Bus activation instead of starting a second
   unmanaged daemon. Portal routing is unchanged.
@@ -1103,6 +1111,10 @@ hyprctl activeworkspace
 # Stateful battery notifications without a permanent polling shell
 bash scripts/setup-battery-notify.sh
 
+# Optional always-listening PocketSphinx experiment (disabled by default)
+# Prerequisite: yay -S pocketsphinx (pw-record comes from pipewire-audio)
+# bash scripts/setup-voice-lock.sh
+
 # Conservative package-cache and power-policy defaults
 bash scripts/setup-system-maintenance.sh
 
@@ -1113,6 +1125,18 @@ bash scripts/setup-portal-health.sh
 The portal health timer and path watcher are managed by the existing user
 systemd instance. They do not create a resident shell process. Verify the
 RemoteDesktop route at any time with `bash scripts/portal-health.sh --check`.
+
+The optional voice-lock listener is retained for experimentation but is disabled
+by default because false detections can interrupt normal work. When explicitly
+enabled, it performs local keyword spotting and can only start `hyprlock`; it
+never unlocks the session. It requires two separately spoken “lock” detections
+within five seconds and uses the default PipeWire/PulseAudio input. Inspect it with
+`systemctl --user status voice-lock.service` and
+`journalctl --user -u voice-lock.service`. To tune recognition, add systemd
+environment overrides for `VOICE_LOCK_PHRASE`, `VOICE_LOCK_THRESHOLD`, or
+`VOICE_LOCK_CONFIRM_WINDOW` (the default threshold is `1e-5`), then restart the
+service. Smaller threshold values are more sensitive. Disable the always-listening
+microphone with `systemctl --user disable --now voice-lock.service`.
 
 ### Regular Tasks
 

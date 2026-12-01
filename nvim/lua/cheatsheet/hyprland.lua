@@ -10,6 +10,7 @@ return {
       { "SUPER + R", "App Launcher" },
       { "SUPER + S", "Screenshot" },
       { "SUPER + D", "Dashboard (Quickshell)" },
+      { "SUPER+SHIFT+D", "Claude/Codex tmux cockpit" },
       { "CTRL + TAB", "Dashboard: switch compact sidebar (narrow windows only)" },
     }
   },

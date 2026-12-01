@@ -1,0 +1,22 @@
+[Unit]
+Description=Offline voice command for locking Hyprland
+After=pipewire-pulse.service
+Wants=pipewire-pulse.service
+
+[Service]
+Type=simple
+Environment=VOICE_LOCK_PHRASE=lock
+Environment=VOICE_LOCK_THRESHOLD=1e-5
+Environment=VOICE_LOCK_CONFIRM_WINDOW=5
+ExecStart=%h/.config/hypr/scripts/voice-lock.sh
+Restart=on-failure
+RestartSec=3
+MemoryMax=64M
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+WantedBy=default.target

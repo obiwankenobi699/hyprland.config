@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Claude Code STATE dashboard (cockpit right pane / SUPER+SHIFT+A).
+# AI cockpit dashboard (right pane / SUPER+SHIFT+A).
 #
 # Phase-1 stability:
 #   • data collection is split from rendering — the expensive `git` scan runs in
@@ -18,10 +18,19 @@
 log="$HOME/.claude/activity.log"
 metrics="$HOME/.claude/metrics.json"
 tasks="$HOME/.claude/tasks.md"
+agent=${1:-claude}
+case "$agent" in
+    claude|codex) ;;
+    *) echo "choose claude or codex"; exit 1 ;;
+esac
+if [ "$agent" = codex ]; then tasks="$HOME/.codex/tasks.md"; fi
 
-CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/cc-cockpit"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/cc-cockpit/$agent"
 mkdir -p "$CACHE"
-GIT_CACHE="$CACHE/project"
+project=$(tmux show-options -qv @cockpit_project 2>/dev/null)
+[ -d "$project" ] || project=$PWD
+project_hash=$(printf '%s' "$project" | sha256sum)
+GIT_CACHE="$CACHE/${project_hash:0:12}"
 GIT_TTL=3                       # seconds between git scans
 
 g=$'\033[38;2;168;153;132m'; gr=$'\033[38;2;184;187;38m'; aq=$'\033[38;2;131;165;152m'
@@ -50,6 +59,7 @@ fmt_idle() {
 
 resolve_repo() {
     local r last
+    if [ "$agent" = codex ]; then printf '%s' "$project"; return; fi
     r=$(git -C "$PWD" rev-parse --show-toplevel 2>/dev/null) && { printf '%s' "$r"; return; }
     last=$(grep -P '\t(Edit|MultiEdit|Write|NotebookEdit)\t' "$log" 2>/dev/null | tail -1 | cut -f3)
     last="${last/#\~/$HOME}"
@@ -119,6 +129,11 @@ render_claude() {
     fi
 }
 
+render_codex() {
+    out+="${dim} CODEX${rs}    ${gr}● ${fg}session in left pane${rs}\n"
+    out+="          ${dim}Review changed files below; activity is in the left pane.${rs}\n"
+}
+
 render_tasks() {
     out+="${dim} TASKS${rs}\n"
     if [ -s "$tasks" ] && grep -qE '^- \[[ xX]\]' "$tasks"; then
@@ -137,7 +152,15 @@ render_tasks() {
 }
 
 render_recent() {
-    out+="${dim} RECENT${rs}\n"
+    if [ "$agent" = codex ]; then out+="${dim} CHANGED${rs}\n"
+    else out+="${dim} RECENT${rs}\n"; fi
+    if [ "$agent" = codex ]; then
+        local f
+        while IFS= read -r f; do
+            [ -n "$f" ] && out+="   ${gr}󰷈 ${fg}${f}${rs}\n"
+        done < <(git -C "$project" status --porcelain -uall 2>/dev/null | sed 's/^...//; s/.* -> //' | tail -6)
+        return
+    fi
     [ -s "$log" ] || return
     local f d bn
     while read -r f; do
@@ -161,9 +184,10 @@ trap 'printf "\033[2J\033[H"' WINCH                       # resize → full clea
 
 while true; do
     collect_project                                      # refresh cache if stale
-    out="${b}${or} 󰚩 CLAUDE COCKPIT${rs}${dim}   ·   $(date +%H:%M:%S)${rs}\n$rule\n\n"
+    out="${b}${or} 󰚩 ${agent^^} COCKPIT${rs}${dim}   ·   $(date +%H:%M:%S)${rs}\n$rule\n\n"
     render_project; out+="$rule\n\n"
-    render_claude;  out+="$rule\n\n"
+    if [ "$agent" = claude ]; then render_claude; else render_codex; fi
+    out+="$rule\n\n"
     render_tasks;   out+="\n$rule\n\n"
     render_recent
     paint "$out"

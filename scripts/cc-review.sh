@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # cc-review.sh — step through AI-generated changes like a PR review queue.
 #
-# Links the most recent prompt (the *intent*) to the files that changed, then
+# For Claude, links the most recent prompt (the *intent*) to changed files, then
 # walks them one at a time showing each diff through delta (falls back to git +
-# less if delta isn't installed). Optimized for reviewing Claude's edits fast,
+# less if delta isn't installed). Optimized for reviewing agent edits fast,
 # not for authoring — it complements lazygit, it doesn't replace it.
 #
 #   per-file keys:  n next · p prev · s stage · o open in $EDITOR · g lazygit · q quit
@@ -12,6 +12,8 @@
 
 log="$HOME/.claude/activity.log"
 prompts="$HOME/.claude/prompts.log"
+agent=${1:-$(tmux show-options -qv @cockpit_agent 2>/dev/null)}
+[ "$agent" = codex ] || agent=claude
 
 or=$'\033[38;2;254;128;25m'; gr=$'\033[38;2;184;187;38m'; aq=$'\033[38;2;131;165;152m'
 ye=$'\033[38;2;250;189;47m'; rd=$'\033[38;2;251;73;52m'; fg=$'\033[38;2;235;219;178m'
@@ -20,6 +22,8 @@ dim=$'\033[38;2;102;92;84m'; pu=$'\033[38;2;211;134;155m'; rs=$'\033[0m'; b=$'\0
 # repo: cwd if git, else repo of last-edited file, else hypr
 resolve_repo() {
     local r last
+    r=$(tmux show-options -qv @cockpit_project 2>/dev/null)
+    [ -d "$r" ] && { printf '%s' "$r"; return; }
     r=$(git -C "$PWD" rev-parse --show-toplevel 2>/dev/null) && { printf '%s' "$r"; return; }
     last=$(grep -P '\t(Edit|MultiEdit|Write|NotebookEdit)\t' "$log" 2>/dev/null | tail -1 | cut -f3)
     last="${last/#\~/$HOME}"
@@ -38,7 +42,8 @@ if [ "${#files[@]}" -eq 0 ]; then
     read -rsn1 -p "  [enter to close] "; exit 0
 fi
 
-intent=$(tail -n 1 "$prompts" 2>/dev/null | cut -f2-)
+intent=""
+[ "$agent" = claude ] && intent=$(tail -n 1 "$prompts" 2>/dev/null | cut -f2-)
 
 # seconds -> "3s"/"4m"/"1h2m"
 ago() { local s=${1:-0}; if [ "$s" -ge 3600 ]; then printf '%dh%dm' $((s/3600)) $(((s%3600)/60)); elif [ "$s" -ge 60 ]; then printf '%dm' $((s/60)); else printf '%ds' "$s"; fi; }

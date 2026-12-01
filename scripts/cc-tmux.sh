@@ -1,18 +1,32 @@
 #!/usr/bin/env bash
-# cc-tmux.sh — Claude Code "cockpit" tmux layout, per project.
+# cc-tmux.sh — Claude/Codex cockpit tmux layout, per project.
 #
 #   ┌────────────────────┬────────────┐
-#   │  Claude (chat)     │ cockpit    │   left  = conversation (~68%)
+#   │  AI agent         │ cockpit    │   left  = conversation (~68%)
 #   │  ~68%              │ dashboard  │   right = live STATE + shell
 #   │                    ├────────────┤
 #   │                    │ shell      │   lazygit → prefix + g  (popup)
 #   └────────────────────┴────────────┘   palette → Alt+Space   (popup)
 #
-# Picks a project with fzf (fallback: numbered menu), names the tmux session
-# after it, and re-attaches if that session already exists — so the same
-# layout drives many projects. Bound to SUPER+SHIFT+D (opens in a fresh kitty).
+# Picks an agent and project with fzf (fallback: numbered menus), then
+# re-attaches if that agent/project session already exists. Bound to
+# SUPER+SHIFT+D (opens in a fresh kitty).
 
 SCRIPTS="$HOME/.config/hypr/scripts"
+
+agent=${1:-}
+if [ -z "$agent" ]; then
+    if command -v fzf >/dev/null 2>&1; then
+        agent=$(printf '%s\n' claude codex | fzf --prompt='agent ❯ ' --height=40% --reverse --border) || exit 0
+    else
+        select agent in claude codex; do break; done
+    fi
+fi
+case "$agent" in
+    claude|codex) ;;
+    *) echo "choose claude or codex"; exit 1 ;;
+esac
+command -v "$agent" >/dev/null 2>&1 || { echo "$agent is not installed"; exit 1; }
 
 # ── where to look for git projects (edit to taste) ──
 ROOTS=("$HOME/Main" "$HOME/Rice" "$HOME/PycharmProjects" "$HOME/.config")
@@ -64,15 +78,18 @@ proj=$(realpath -e -- "$proj") || exit 1
 project_label=$(basename "$proj" | tr -c 'a-zA-Z0-9_' '_')
 project_hash=$(printf '%s' "$proj" | sha256sum)
 name="${project_label}-${project_hash:0:12}"
+if [ "$agent" = codex ]; then name="codex-$name"; fi
 
-# Reuse an old basename session only when its cockpit actually belongs here.
+# Reuse an old basename session only when its project and running agent match.
 # Do not rename or kill existing sessions, which may have attached clients.
 if ! tmux has-session -t "=$name" 2>/dev/null; then
-    legacy_path=$(tmux show-options -qv -t "=$project_label" @cockpit_project 2>/dev/null)
+    legacy_path=$(tmux show-options -qv -t "$project_label" @cockpit_project 2>/dev/null)
     if [ -z "$legacy_path" ]; then
         legacy_path=$(tmux display-message -p -t "=$project_label:dev" '#{pane_current_path}' 2>/dev/null)
     fi
-    if [ -n "$legacy_path" ] && [ "$(realpath -e -- "$legacy_path" 2>/dev/null)" = "$proj" ]; then
+    legacy_agent=$(tmux display-message -p -t "=$project_label:dev.1" '#{pane_current_command}' 2>/dev/null)
+    if [ "$legacy_agent" = "$agent" ] && [ -n "$legacy_path" ] &&
+        [ "$(realpath -e -- "$legacy_path" 2>/dev/null)" = "$proj" ]; then
         name=$project_label
     fi
 fi
@@ -85,23 +102,37 @@ attach() {
     fi
 }
 
-# Reuse a complete cockpit, but do not treat an old/restored partial session
-# as healthy. Resurrect can restore a session after one of its panes exited;
-# in that case create a new cockpit window without destroying the old work.
+# Restore the existing agent conversation when its three-pane window survives.
+# A restored monitor can be a plain shell; restart only that dedicated pane.
 window=dev
 if tmux has-session -t "$name" 2>/dev/null; then
     complete_window=""
     while read -r candidate pane_count; do
         case "$candidate" in
-            dev|cockpit|cockpit-[0-9]*) ;;
+            dev|codex|cockpit|cockpit-[0-9]*) ;;
             *) continue ;;
         esac
 
-        if [ "$pane_count" -eq 3 ] &&
-            ! tmux list-panes -t "$name:$candidate" -F '#{pane_dead}' | grep -Fxq 1; then
-            complete_window=$candidate
-            break
+        [ "$pane_count" -eq 3 ] || continue
+        mapfile -t pane_ids < <(tmux list-panes -t "$name:$candidate" -F '#{pane_id}')
+        [ "${#pane_ids[@]}" -eq 3 ] || continue
+        main_pane=${pane_ids[0]}
+        monitor_pane=${pane_ids[1]}
+        main_command=$(tmux display-message -p -t "$main_pane" '#{pane_current_command}')
+        [ "$main_command" = "$agent" ] || continue
+        [ "$(tmux display-message -p -t "$main_pane" '#{pane_dead}')" = 0 ] || continue
+
+        monitor_command=$(tmux display-message -p -t "$monitor_pane" '#{pane_start_command}')
+        monitor_dead=$(tmux display-message -p -t "$monitor_pane" '#{pane_dead}')
+        if [ "$monitor_dead" = 1 ] || [[ "$monitor_command" != *cc-monitor.sh* ]]; then
+            tmux respawn-pane -k -t "$monitor_pane" -c "$proj" "$SCRIPTS/cc-monitor.sh $agent"
         fi
+        tmux set-option -t "$name" @cockpit_project "$proj"
+        tmux set-option -t "$name" @cockpit_agent "$agent"
+        tmux set-environment -t "$name" AGENT_PANE "$main_pane"
+        if [ "$agent" = claude ]; then tmux set-environment -t "$name" CLAUDE_PANE "$main_pane"; fi
+        complete_window=$candidate
+        break
     done < <(tmux list-windows -t "$name" -F '#{window_name} #{window_panes}')
 
     if [ -n "$complete_window" ]; then
@@ -122,34 +153,34 @@ fi
 # CC_COCKPIT=1 → panes' .bashrc skips fastfetch (stays in the startup path for
 # normal terminals only). -e sets it for the very first pane too.
 if tmux has-session -t "$name" 2>/dev/null; then
-    claude_pane=$(tmux new-window -d -t "$name:" -n "$window" -c "$proj" -e CC_COCKPIT=1 -P -F '#{pane_id}')
+    agent_pane=$(tmux new-window -d -t "$name:" -n "$window" -c "$proj" -e CC_COCKPIT=1 -P -F '#{pane_id}' "$agent")
 else
-    claude_pane=$(tmux new-session -d -s "$name" -c "$proj" -n "$window" -e CC_COCKPIT=1 -P -F '#{pane_id}')
+    agent_pane=$(tmux new-session -d -s "$name" -c "$proj" -n "$window" -e CC_COCKPIT=1 -P -F '#{pane_id}' "$agent")
 fi
 tmux set-option -w -t "$name:$window" remain-on-exit on
 tmux set-option -t "$name" @cockpit_project "$proj"
+tmux set-option -t "$name" @cockpit_agent "$agent"
 
 # Capture pane IDs rather than assuming numeric indexes. The active tmux
 # configuration uses pane-base-index 1, and pane IDs remain stable as splits
 # are created.
-# Claude (left, ~68%)
-tmux send-keys -t "$claude_pane" 'claude' C-m
+# Agent (left, ~68%) runs as the pane's startup command.
 
-# record the Claude pane so Mission Control can type recalled prompts into it
-tmux set-environment -t "$name" CLAUDE_PANE "$claude_pane"
+# Record the active agent pane for Mission Control prompt recall.
+tmux set-environment -t "$name" AGENT_PANE "$agent_pane"
+if [ "$agent" = claude ]; then tmux set-environment -t "$name" CLAUDE_PANE "$agent_pane"; fi
 
 # STATE dashboard (right column, ~32% wide, top ~55%)
-cockpit_pane=$(tmux split-window -h -l 32% -t "$claude_pane" -c "$proj" -P -F '#{pane_id}')
-tmux send-keys -t "$cockpit_pane" "$SCRIPTS/cc-monitor.sh" C-m
+cockpit_pane=$(tmux split-window -h -l 32% -t "$agent_pane" -c "$proj" -P -F '#{pane_id}' "$SCRIPTS/cc-monitor.sh $agent")
 
 # shell (right column, bottom ~45%) — lazygit is now prefix+g popup
 shell_pane=$(tmux split-window -v -l 45% -t "$cockpit_pane" -c "$proj" -e CC_COCKPIT=1 -P -F '#{pane_id}')
 
 # labeled pane headers (shown by pane-border-status — clear separation)
-tmux select-pane -t "$claude_pane" -T " 󰚩 claude "
+tmux select-pane -t "$agent_pane" -T " 󰚩 $agent "
 tmux select-pane -t "$cockpit_pane" -T " 󰕮 cockpit "
 tmux select-pane -t "$shell_pane" -T "  shell "
 
 tmux select-window -t "$name:$window"
-tmux select-pane -t "$claude_pane"
+tmux select-pane -t "$agent_pane"
 attach

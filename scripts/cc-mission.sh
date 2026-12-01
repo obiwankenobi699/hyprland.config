@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Mission Control — Spotlight-style command palette for the Claude cockpit.
+# Mission Control — command palette for the Claude/Codex cockpit.
 # Launched from a tmux popup (Alt+Space), so it stays in the same terminal:
 # no wofi, no new window. Actions run in the popup; prompt recall is typed
-# straight into the Claude pane.
+# straight into the active agent pane.
 #
 #   bind -n M-Space display-popup -E ... cc-mission.sh   (set by cc-tmux.sh)
 
@@ -10,13 +10,19 @@ log="$HOME/.claude/activity.log"
 prompts="$HOME/.claude/prompts.log"
 metrics="$HOME/.claude/metrics.json"
 tasks="$HOME/.claude/tasks.md"
+agent=$(tmux show-options -qv @cockpit_agent 2>/dev/null)
+[ "$agent" = codex ] || agent=claude
+if [ "$agent" = codex ]; then tasks="$HOME/.codex/tasks.md"; fi
 
-# the Claude pane (recorded by cc-tmux.sh as a session env var) for prompt recall
-cp=$(tmux show-environment CLAUDE_PANE 2>/dev/null | grep '^CLAUDE_PANE=' | cut -d= -f2-)
+# The agent pane is recorded by cc-tmux.sh as a session environment variable.
+cp=$(tmux show-environment AGENT_PANE 2>/dev/null | sed -n 's/^AGENT_PANE=//p')
+[ -n "$cp" ] || cp=$(tmux show-environment CLAUDE_PANE 2>/dev/null | sed -n 's/^CLAUDE_PANE=//p')
 
 # repo: cwd if git, else repo of last-edited file, else hypr
 resolve_repo() {
     local r last
+    r=$(tmux show-options -qv @cockpit_project 2>/dev/null)
+    [ -d "$r" ] && { printf '%s' "$r"; return; }
     r=$(git -C "$PWD" rev-parse --show-toplevel 2>/dev/null) && { printf '%s' "$r"; return; }
     last=$(grep -P '\t(Edit|MultiEdit|Write|NotebookEdit)\t' "$log" 2>/dev/null | tail -1 | cut -f3)
     last="${last/#\~/$HOME}"
@@ -28,21 +34,16 @@ repo=$(resolve_repo)
 
 FZF=(fzf --height=100% --reverse --border --prompt='mission ❯ ' --pointer='▶')
 
-choice=$(printf '%s\n' \
-    "󰈍  Review changes (AI queue)" \
-    "󰊢  Git diff (lazygit)" \
-    "󱎫  Recall a prompt → Claude" \
-    "󰈞  Open a file (fzf)" \
-    "󱖫  Token / cost usage" \
-    "  Add task" \
-    "󰄬  Toggle task" \
-    "󰷈  Recent files" \
-    "󰜉  Reload Hyprland" \
-    | "${FZF[@]}")
+choices=("󰈍  Review changes (AI queue)" "󰊢  Git diff (lazygit)")
+if [ "$agent" = claude ]; then
+    choices+=("󱎫  Recall a prompt → Claude" "󱖫  Token / cost usage")
+fi
+choices+=("󰈞  Open a file (fzf)" "  Add task" "󰄬  Toggle task" "󰷈  Recent files" "󰜉  Reload Hyprland")
+choice=$(printf '%s\n' "${choices[@]}" | "${FZF[@]}")
 
 case "$choice" in
     *"Review changes"*)
-        exec "$HOME/.config/hypr/scripts/cc-review.sh" ;;
+        exec "$HOME/.config/hypr/scripts/cc-review.sh" "$agent" ;;
 
     *"Git diff"*)
         cd "$repo" && exec lazygit ;;
@@ -68,6 +69,7 @@ case "$choice" in
 
     *"Add task"*)
         read -rp "  new task: " t
+        mkdir -p "$(dirname "$tasks")"
         [ -n "$t" ] && printf -- '- [ ] %s\n' "$t" >> "$tasks" && echo "  added." && sleep 0.4 ;;
 
     *"Toggle task"*)
@@ -82,11 +84,16 @@ case "$choice" in
         fi ;;
 
     *"Recent files"*)
-        f=$(grep -P '\t(Edit|MultiEdit|Write|NotebookEdit)\t' "$log" 2>/dev/null \
-            | cut -f3 | awk 'NF && !seen[$0]++' | tac | "${FZF[@]}" --prompt='recent ❯ ')
+        if [ "$agent" = codex ]; then
+            f=$(git -C "$repo" status --porcelain -uall | sed 's/^...//; s/.* -> //' | "${FZF[@]}" --prompt='recent ❯ ')
+            [ -n "$f" ] && f="$repo/$f"
+        else
+            f=$(grep -P '\t(Edit|MultiEdit|Write|NotebookEdit)\t' "$log" 2>/dev/null \
+                | cut -f3 | awk 'NF && !seen[$0]++' | tac | "${FZF[@]}" --prompt='recent ❯ ')
+        fi
         f="${f/#\~/$HOME}"
         [ -n "$f" ] && [ -f "$f" ] && exec "${EDITOR:-nvim}" "$f" ;;
 
     *"Reload Hyprland"*)
-        hyprctl reload && notify-send "󰚩 Claude" "Hyprland reloaded." ;;
+        hyprctl reload && notify-send "󰚩 Cockpit" "Hyprland reloaded." ;;
 esac
