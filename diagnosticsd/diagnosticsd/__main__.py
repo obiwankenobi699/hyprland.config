@@ -4,16 +4,19 @@ import argparse
 import logging
 import os
 import shutil
+import sys
 from pathlib import Path
 
 from .api import DiagnosticsServer
 from .service import DiagnosticsService, install_signal_handlers
+from .storage import History
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Read-only local system diagnostics daemon")
     parser.add_argument("--config", type=Path, default=Path.home() / ".config/diagnosticsd/thresholds.toml")
-    parser.add_argument("--history", type=Path, default=Path.home() / ".local/share/diagnosticsd/history.csv")
+    parser.add_argument("--history", type=Path, default=Path.home() / ".local/share/diagnosticsd/history.sqlite3")
+    parser.add_argument("--export-csv", action="store_true", help="Write history to stdout and exit")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=17373)
     return parser.parse_args()
@@ -38,6 +41,9 @@ def ensure_config(path: Path) -> None:
 def main() -> None:
     ensure_unprivileged()
     args = parse_args()
+    if args.export_csv:
+        History(args.history).export(sys.stdout)
+        return
     ensure_config(args.config)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     service = DiagnosticsService(args.config, args.history)

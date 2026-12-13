@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import shutil
 import signal
+import sqlite3
 import threading
 import time
 from datetime import datetime, timezone
@@ -11,7 +12,7 @@ from pathlib import Path
 from .collectors import Collector, phase_one_collectors
 from .config import ThresholdConfig
 from .engine import DiagnosticEngine
-from .storage import CsvHistory
+from .storage import History
 
 LOG = logging.getLogger(__name__)
 OPTIONAL_BINARIES = ("smartctl", "nvidia-smi", "sensors", "journalctl", "ss", "ip", "ethtool", "upower", "systemctl", "uname")
@@ -22,7 +23,7 @@ class DiagnosticsService:
                  history_interval_s: int = 60):
         self.config = ThresholdConfig(config_path)
         self.engine = DiagnosticEngine(self.config)
-        self.history = CsvHistory(history_path)
+        self.history = History(history_path)
         self.collectors = collectors if collectors is not None else phase_one_collectors()
         self.missing_dependencies = [name for name in OPTIONAL_BINARIES if shutil.which(name) is None]
         self.last_updated: float | None = None
@@ -61,7 +62,10 @@ class DiagnosticsService:
     def _history_loop(self) -> None:
         # Wait for initial collector debounce before recording the first snapshot.
         while not self._stop.wait(self.history_interval_s):
-            self.record_history()
+            try:
+                self.record_history()
+            except (OSError, sqlite3.Error):
+                LOG.exception("Failed to save history sample")
 
     def record_history(self) -> None:
         metric_columns = {
