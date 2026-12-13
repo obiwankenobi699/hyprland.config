@@ -101,6 +101,11 @@ class DiagnosticsService:
             })
         return payload
 
+    def snapshot_payload(self) -> dict:
+        with self._state_lock:
+            return {"health": self.health_payload(), "findings": self.findings_payload(),
+                    "uptime": int(time.clock_gettime(time.CLOCK_BOOTTIME))}
+
     def findings_payload(self) -> list[dict]:
         with self._state_lock:
             return self.engine.findings()

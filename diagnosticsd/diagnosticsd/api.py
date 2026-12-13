@@ -23,6 +23,8 @@ class DiagnosticsHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/health":
             self._json(200, self.server.service.health_payload())
+        elif path == "/snapshot":
+            self._json(200, self.server.service.snapshot_payload())
         elif path == "/findings":
             self._json(200, {"findings": self.server.service.findings_payload()})
         elif path == "/history":
