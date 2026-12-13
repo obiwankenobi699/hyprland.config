@@ -33,7 +33,7 @@
     "custom/powerprofile": {
         "return-type": "json",
         "exec": "~/.config/hypr/scripts/profile-status.sh",
-        "interval": 5,
+        "interval": 60,
         "signal": 8,
         "on-click": "~/.config/hypr/scripts/toggle-profile.sh",
         "tooltip": true
@@ -42,7 +42,7 @@
     "custom/fanmax": {
         "return-type": "json",
         "exec": "~/.config/hypr/scripts/fanmax-status.sh",
-        "interval": 3,
+        "interval": 60,
         "signal": 9,
         "on-click": "~/.config/hypr/scripts/fan-max.sh",
         "tooltip": true

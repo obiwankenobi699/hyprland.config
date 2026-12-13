@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
-# Waybar JSON: shows a fan icon ONLY when fans are forced to max (nbfc manual);
-# emits empty text when on auto so the module stays hidden.
-auto=$(nbfc status 2>/dev/null | grep -m1 'Auto Control Enabled' | grep -o 'true\|false')
-
-if [ "$auto" = "false" ]; then
-    echo '{"text":"󰈐","tooltip":"Fans forced MAX — click to restore auto","class":"max"}'
-else
-    echo '{"text":"","tooltip":"","class":"auto"}'
-fi
+source "$(dirname "$0")/fan-state.sh" || exit 1
+case "$(fan_state)" in
+    auto) echo '{"text":"","tooltip":"","class":"auto"}' ;;
+    max) echo '{"text":"󰈐","tooltip":"Both fans at MAX — click to restore auto","class":"max"}' ;;
+    manual) echo '{"text":"󰈐 !","tooltip":"Manual or mixed control — click to restore auto","class":"manual"}' ;;
+    *) echo '{"text":"󰈐 ?","tooltip":"Fan status unavailable","class":"unknown"}' ;;
+esac
