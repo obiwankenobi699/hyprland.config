@@ -4,7 +4,26 @@ from pathlib import Path
 
 from unittest.mock import patch
 
-from diagnosticsd.collectors import BatteryCollector, KernelCollector, NetworkCollector
+from diagnosticsd.collectors import BatteryCollector, GpuCollector, KernelCollector, NetworkCollector
+
+
+class GpuTests(unittest.TestCase):
+    @patch("diagnosticsd.collectors.subprocess.run")
+    @patch("diagnosticsd.collectors.shutil.which", return_value="/usr/bin/nvidia-smi")
+    def test_only_active_gpu_is_queried(self, which, run):
+        with tempfile.TemporaryDirectory() as directory:
+            device = Path(directory) / "card0/device"
+            (device / "power").mkdir(parents=True)
+            (device / "vendor").write_text("0x10de")
+            collector = GpuCollector(Path(directory))
+            for state in ["suspended", "suspending", "unknown"]:
+                (device / "power/runtime_status").write_text(state)
+                self.assertFalse(collector.collect()[0].available)
+            run.assert_not_called()
+            (device / "power/runtime_status").write_text("active")
+            run.return_value.returncode = 0
+            run.return_value.stdout = "42"
+            self.assertEqual(collector.collect()[0].value, 42)
 
 
 class BatteryCollectorTests(unittest.TestCase):

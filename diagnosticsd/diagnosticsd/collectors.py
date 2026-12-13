@@ -79,6 +79,37 @@ class CpuCollector(Collector):
         return [self.metric("usage", round(usage, 1), "%", "/proc/stat")]
 
 
+class GpuCollector(Collector):
+    category = "gpu"
+    name = "usage"
+    poll_interval_s = 60
+    tier = "slow"
+
+    def __init__(self, drm: Path = Path("/sys/class/drm")):
+        self.drm = drm
+
+    def collect(self) -> list[Metric]:
+        for card in self.drm.glob("card[0-9]*"):
+            device = card / "device"
+            if not card.name[4:].isdigit() or not (device / "vendor").exists():
+                continue
+            if (device / "vendor").read_text().strip() != "0x10de":
+                continue
+            status = device / "power/runtime_status"
+            if not status.exists() or status.read_text().strip() != "active":
+                return [self.unknown("NVIDIA GPU asleep or power state unavailable")]
+            if not shutil.which("nvidia-smi"):
+                return [self.unknown("nvidia-smi unavailable")]
+            result = subprocess.run(
+                ["nvidia-smi", "-i", device.resolve().name, "--query-gpu=utilization.gpu",
+                 "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=1.5,
+            )
+            if result.returncode or not result.stdout.strip().isdigit():
+                return [self.unknown("GPU utilization unavailable")]
+            return [self.metric(self.name, int(result.stdout), "%", "nvidia-smi")]
+        return [self.unknown("No NVIDIA device")]
+
+
 class RamCollector(Collector):
     name = "ram_usage"
     category = "ram"
@@ -260,6 +291,6 @@ class KernelCollector(Collector):
 
 def phase_one_collectors() -> list[Collector]:
     return [
-        CpuCollector(), RamCollector(), DiskUsageCollector(), BatteryCollector(), ThermalCollector(),
+        CpuCollector(), GpuCollector(), RamCollector(), DiskUsageCollector(), BatteryCollector(), ThermalCollector(),
         NetworkCollector(), KernelCollector(),
     ]
