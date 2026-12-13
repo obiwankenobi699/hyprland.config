@@ -8,3 +8,5 @@ Weather 1.0 Weather.qml
 Ring 1.0 Ring.qml
 Calendar 1.0 Calendar.qml
 AppLauncher 1.0 AppLauncher.qml
+DiagnosticsService 1.0 DiagnosticsService.qml
+HistoryChart 1.0 HistoryChart.qml

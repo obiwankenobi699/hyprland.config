@@ -1,25 +1,32 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
-import Quickshell.Io
 import "."
 
 Item {
     id: sp
     implicitHeight: col.implicitHeight
-    property bool active: true
+    required property DiagnosticsService diagnostics
 
-    property int cpu: 0
-    property int ram: 0
-    property int temp: 0
-    property int batt: 0
-    property int disk: 0
-    property string up: "—"
+    function value(key, localKey) {
+        if (diagnostics.error) return diagnostics.fallback[localKey] ?? -1;
+        const metric = diagnostics.health.metrics[key];
+        return metric && metric.available && metric.value !== null ? Math.round(metric.value) : -1;
+    }
+    readonly property int cpu: value("cpu.usage", "cpu")
+    readonly property int ram: value("ram.usage", "ram")
+    readonly property int temp: value("thermal.cpu_temperature", "temp")
+    readonly property int batt: value("battery.charge", "batt")
+    readonly property int disk: value("storage.disk_usage", "disk")
+    readonly property string up: diagnostics.error ? (diagnostics.fallback.up || "—")
+        : Math.floor(diagnostics.uptime / 3600) + "h " + Math.floor(diagnostics.uptime / 60) % 60 + "m"
     readonly property string insight: {
-        if (cpu === 0 && ram === 0 && disk === 0)
+        if (diagnostics.error) return diagnostics.error;
+        if (cpu < 0 || ram < 0 || disk < 0)
             return "Collecting live system data...";
         if (disk >= 95)
             return "Action needed: disk space is critically low";
+        if (temp < 0) return "Temperature unavailable";
         if (temp >= 85)
             return "Watch thermal load: system temperature is high";
         if (ram >= 90)
@@ -32,35 +39,6 @@ Item {
     }
     signal requestDiagnostics()
 
-    Process {
-        id: proc
-        command: ["/home/mukul/.config/hypr/scripts/sysinfo.sh"]
-        stdout: StdioCollector {
-            id: output
-            onStreamFinished: {
-                try {
-                    const data = JSON.parse(output.text);
-                    sp.cpu = data.cpu || 0;
-                    sp.ram = data.ram || 0;
-                    sp.temp = data.temp || 0;
-                    sp.batt = data.batt || 0;
-                    sp.disk = data.disk || 0;
-                    sp.up = data.up || "—";
-                } catch (error) {
-                    // Keep the last valid values when a sample is interrupted.
-                }
-            }
-        }
-    }
-
-    Timer {
-        interval: 2000
-        running: sp.active
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: proc.running = true
-    }
-
     ColumnLayout {
         id: col
         anchors.fill: parent
@@ -68,22 +46,22 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
-            Ring { Layout.fillWidth: true; value: sp.cpu / 100; center: sp.cpu + "%"; label: "CPU"; accent: Theme.green }
-            Ring { Layout.fillWidth: true; value: sp.ram / 100; center: sp.ram + "%"; label: "RAM"; accent: Theme.aqua }
-            Ring { Layout.fillWidth: true; value: sp.disk / 100; center: sp.disk + "%"; label: "DISK"; accent: Theme.orange }
+            Ring { Layout.fillWidth: true; value: Math.max(0, sp.cpu) / 100; center: sp.cpu < 0 ? "—" : sp.cpu + "%"; label: "CPU"; accent: Theme.green }
+            Ring { Layout.fillWidth: true; value: Math.max(0, sp.ram) / 100; center: sp.ram < 0 ? "—" : sp.ram + "%"; label: "RAM"; accent: Theme.aqua }
+            Ring { Layout.fillWidth: true; value: Math.max(0, sp.disk) / 100; center: sp.disk < 0 ? "—" : sp.disk + "%"; label: "DISK"; accent: Theme.orange }
         }
 
         RowLayout {
             Layout.fillWidth: true
             spacing: 12
 
-            MiniStat { icon: "󰔏"; value: sp.temp + "°C"; accent: Theme.orange }
-            MiniStat { icon: "󰁹"; value: sp.batt + "%"; accent: Theme.yellow }
+            MiniStat { icon: "󰔏"; value: sp.temp < 0 ? "—" : sp.temp + "°C"; accent: Theme.orange }
+            MiniStat { icon: "󰁹"; value: sp.batt < 0 ? "—" : sp.batt + "%"; accent: Theme.yellow }
             Item { Layout.fillWidth: true }
             MiniStat { icon: "󰅐"; value: sp.up; accent: Theme.green }
             Button {
                 id: healthButton
-                text: "HEALTH  ›"
+                text: sp.diagnostics.error ? "OFFLINE  ›" : "HEALTH  ›"
                 focusPolicy: Qt.StrongFocus
                 onClicked: sp.requestDiagnostics()
                 background: Rectangle {

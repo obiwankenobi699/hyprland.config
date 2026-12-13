@@ -7,10 +7,11 @@ Item {
     id: root
     signal requestBack()
 
-    property string selectedCategory: "storage"
-    property var healthData: ({"categories": {}, "metrics": {}, "missing_dependencies": [], "last_updated": null})
-    property var findings: []
-    property string apiError: ""
+    required property DiagnosticsService diagnostics
+    property string selectedCategory: "overview"
+    readonly property var healthData: diagnostics.health
+    readonly property var findings: diagnostics.findings
+    readonly property string apiError: diagnostics.error
     readonly property var categories: ["overview", "cpu", "gpu", "ram", "storage", "battery", "thermal", "network", "kernel"]
 
     function severityColor(severity) {
@@ -49,38 +50,6 @@ Item {
         return rows;
     }
 
-    function refreshEndpoint(path, callback) {
-        const request = new XMLHttpRequest();
-        request.onreadystatechange = function() {
-            if (request.readyState !== XMLHttpRequest.DONE) return;
-            if (request.status === 200) {
-                try {
-                    callback(JSON.parse(request.responseText));
-                    root.apiError = "";
-                } catch (error) {
-                    root.apiError = "Invalid diagnostics response";
-                }
-            } else {
-                root.apiError = "diagnosticsd is offline";
-            }
-        };
-        request.open("GET", "http://127.0.0.1:17373" + path);
-        request.send();
-    }
-
-    function refresh() {
-        refreshEndpoint("/health", data => root.healthData = data);
-        refreshEndpoint("/findings", data => root.findings = data.findings || []);
-    }
-
-    Timer {
-        interval: 2000
-        running: root.visible
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: root.refresh()
-    }
-
     ColumnLayout {
         anchors { fill: parent; margins: 24 }
         spacing: 16
@@ -99,7 +68,7 @@ Item {
             Text { text: "DIAGNOSTICS"; color: Theme.fg; font.family: Theme.font; font.pixelSize: 16; font.bold: true }
             Item { Layout.fillWidth: true }
             Text {
-                text: root.healthData.last_updated ? "⟳ " + Qt.formatTime(new Date(root.healthData.last_updated * 1000), "hh:mm:ss") : "⟳ WAITING"
+                text: root.apiError || (root.healthData.last_updated ? "⟳ " + Qt.formatTime(new Date(root.healthData.last_updated * 1000), "hh:mm:ss") : "⟳ WAITING")
                 color: Theme.gray
                 font.family: Theme.font
                 font.pixelSize: 10
@@ -173,14 +142,21 @@ Item {
                         }
                         Item { Layout.fillWidth: true }
                         Text {
-                            readonly property string state: root.selectedCategory === "overview"
+                            readonly property string healthState: root.selectedCategory === "overview"
                                 ? (root.healthData.complete ? "OK" : "UNKNOWN") : root.categoryState(root.selectedCategory)
-                            text: root.severitySymbol(state) + " " + state
-                            color: root.severityColor(state)
+                            text: root.severitySymbol(healthState) + " " + healthState
+                            color: root.severityColor(healthState)
                             font.family: Theme.font
                             font.pixelSize: 11
                             font.bold: true
                         }
+                    }
+
+                    HistoryChart {
+                        Layout.fillWidth: true
+                        visible: root.selectedCategory === "overview"
+                        samples: root.diagnostics.history
+                        error: root.diagnostics.historyError
                     }
 
                     Text {

@@ -12,24 +12,19 @@ Scope {
     property string displayMode: "standard"
     property bool showControls: false
 
-    Process {
-        id: displayModeRead
-        command: ["bash", "-lc", "state=\"${XDG_STATE_HOME:-$HOME/.local/state}/hypr/display-mode\"; cat \"$state\" 2>/dev/null || printf standard"]
-        stdout: StdioCollector {
-            id: displayModeOutput
-            onStreamFinished: {
-                const value = displayModeOutput.text.trim();
-                dashScope.displayMode = value || "standard";
-            }
-        }
+    DiagnosticsService {
+        id: systemData
+        active: dashScope.dashOpen
+        showHistory: dashScope.page === "diagnostics" && diagnosticsPage.selectedCategory === "overview"
     }
 
-    Timer {
-        interval: 1000
-        running: dashScope.dashOpen
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: displayModeRead.running = true
+    FileView {
+        id: displayState
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/hypr/display-mode"
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: dashScope.displayMode = text().trim() || "standard"
+        onLoadFailed: dashScope.displayMode = "standard"
     }
 
     FloatingWindow {
@@ -152,7 +147,7 @@ Scope {
                             Text {
                                 text: dashScope.displayMode === "bw"
                                     ? "GHOST MODE · grayscale active"
-                                    : "SYSTEM ONLINE · " + statsPanel.insight
+                                    : systemData.error || ("SYSTEM ONLINE · " + statsPanel.insight)
                                 color: dashScope.displayMode === "bw" ? Theme.orange : Theme.green
                                 font.family: Theme.font
                                 font.pixelSize: 12
@@ -213,7 +208,7 @@ Scope {
                         id: statsPanel
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        active: dashScope.dashOpen && dashScope.page === "home"
+                        diagnostics: systemData
                         onRequestDiagnostics: dashScope.page = "diagnostics"
                     }
                 }
@@ -384,6 +379,8 @@ Scope {
             border.width: 1
 
             DiagnosticsPage {
+                id: diagnosticsPage
+                diagnostics: systemData
                 anchors.fill: parent
                 onRequestBack: {
                     dashScope.page = "home";
