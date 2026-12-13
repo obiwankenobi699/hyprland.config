@@ -2,11 +2,7 @@
 
 A clean, modular Wayland desktop environment built on Hyprland with unified Gruvbox theming and centralized configuration management.
 
-> Current configuration note: Hyprland 0.56 uses `hyprland.lua` and the modules in
-> `config/`. Older `.conf` source-chain examples later in this document are historical
-> reference material and are not the active entrypoint. `hypridle.conf` and
-> `hyprlock.conf` remain daemon-specific configs; no `hyprland.conf` or `hyprpaper.conf`
-> is used.
+> Hyprland loads `hyprland.lua`. Idle and lock settings remain in `hypridle.conf` and `hyprlock.conf`.
 
 ## Table of Contents
 
@@ -86,7 +82,7 @@ This configuration follows a single-source-of-truth approach where all configura
 
 **GPU (HP Victus — Intel iGPU + NVIDIA RTX 3050)**
 
-- New `env.conf` (sourced first) sets `AQ_DRM_DEVICES` to render Hyprland on the
+- `config/environment.lua` (sourced first) sets `AQ_DRM_DEVICES` to render Hyprland on the
   NVIDIA dGPU, plus Wayland-native toolkit env vars
 - Qt theming enabled safely via `QT_QPA_PLATFORMTHEME=qt6ct` (Kvantum Gruvbox).
   Note: `QT_STYLE_OVERRIDE=kvantum` is intentionally avoided — it core-dumps KDE
@@ -131,472 +127,25 @@ This configuration follows a single-source-of-truth approach where all configura
 - Enhanced window interaction: `resize_on_border = true` with `extend_border_grab_area = 15`
 - Added visual enhancements: `dim_inactive` with configurable `dim_strength`
 
-**Scripts Created**
-
-- `hypr_consolidate.sh` - Automated config cleanup and single-block writer
-- `hypr_symlink.sh` - Symlink creation automation
-- `kitty_warm.sh` - Kitty theme warming script
-- `waybar_fix.sh` - Waybar syntax and module fixes
-- `keybinds_fix.sh` - Keybinding conflict resolution
-
-### Symlink Structure
-
-Established `~/.config/hypr/` as configuration source with symlinks for:
-
-- kitty
-- waybar
-- btop
-- wofi
-- nvim
-- fastfetch
-
-Verification: `ls -la ~/.config/ | grep '\->'`
-
-### Theme Unification - Gruvbox Dark
-
-**Kitty Terminal**
-
-- Converted from Catppuccin Mocha to Gruvbox Dark
-- Warmed background: `#282828` to `#1c1917`
-- Updated cursor color: `#fabd2f`
-- Updated URL color: `#fe8019`
-
-**Waybar**
-
-- Fixed deprecated syntax errors
-- Added battery module with state indicators (charging/warning/critical)
-- Optimized dimensions: height `35px` to `28px`
-- Improved spacing with proper margins
-- Reduced module padding for cleaner appearance
-- Applied Gruvbox Elongated theme with transparent modules
-
-**Btop**
-
-- Added Gruvbox theme variants (soft, standard, zsh-compatible)
-
-### Keybinding Updates
-
-**Fixed Conflicts**
-
-- Changed resize bindings: `bind` to `binde` for hold-to-repeat
-- Removed `SUPER+R` conflict (hyprctl reload vs wofi)
-- Removed `SUPER+N` conflict (wifi menu vs swaync)
-
-**New Bindings**
-
-- Added fine resize: `SUPER+ALT+HJKL` (10px increments)
-- Improved window management shortcuts
-
----
-
 ## Directory Structure
 
-```
-~/.config/hypr/
-├── hyprland.lua               # Hyprland 0.56+ entry point
-├── init.lua                    # Module loader and shared commands
-├── config/                     # Lua compositor modules
-│   ├── environment.lua
-│   ├── monitors.lua
-│   ├── autostart.lua
-│   ├── appearance.lua
-│   ├── keybinds.lua
-│   └── rules.lua
-├── readme.md                  # This file
-│
-├── battery-notify/
-│   └── battery_notify.sh      # Battery notification script
-│
-├── btop/
-│   ├── btop.conf              # System monitor config
-│   ├── btop.conf.bak          # Backup
-│   └── themes/
-│       ├── gruvbox-soft.theme
-│       ├── gruvbox.theme
-│       └── gruvbox-zsh.theme
-│
-├── fastfetch/
-│   └── config.jsonc           # System info display
-│
-├── kitty/
-│   ├── kitty.conf             # Terminal config
-│   ├── kitty.conf.bak         # Backup
-│   ├── style.conf             # Gruvbox styling
-│   ├── current-theme.conf     # Active theme
-│   └── current-theme1.conf    # Theme variant
-│
-├── nvim/
-│   ├── init.lua               # Neovim entry point
-│   ├── lazy-lock.json         # Plugin lock file
-│   └── lua/
-│       ├── configs/           # Plugin configurations
-│       ├── custom/            # Custom modules
-│       ├── plugins/           # Plugin definitions
-│       ├── cheatsheet/        # Cheatsheet configs
-│       ├── autocmds.lua       # Auto commands
-│       ├── chadrc.lua         # NvChad config
-│       ├── mappings.lua       # Keymaps
-│       └── options.lua        # Editor options
-│
-├── themes/                    # Empty - centralized themes in apps
-│
-├── waybar/
-│   ├── config                 # Module configuration
-│   ├── style.css              # Gruvbox elongated styling
-│   └── bak_*/                 # Timestamped backups
-│
-├── wlogout/
-│   ├── layout_1, layout_2     # Menu layouts
-│   ├── style_1.css, style_2.css
-│   └── icons/                 # Power menu icons
-│
-└── wofi/
-    ├── config/config          # Launcher settings
-    ├── style.css              # Main styling
-    ├── colors.css             # Color definitions
-    ├── src/                   # Theme sources
-    │   ├── gruvbox/
-    │   ├── mocha/
-    │   ├── frappe/
-    │   ├── latte/
-    │   └── macchiato/
-    └── assets/                # Theme previews
-```
-
-### Symbolic Link Map
-
-```mermaid
-graph LR
-    A[~/.config/hypr/] --> B[Source of Truth]
-    
-    B --> C[~/.config/kitty/]
-    B --> D[~/.config/waybar/]
-    B --> E[~/.config/btop/]
-    B --> F[~/.config/wofi/]
-    B --> G[~/.config/nvim/]
-    B --> H[~/.config/fastfetch/]
-    
-    C -.symlink.-> I[kitty/]
-    D -.symlink.-> J[waybar/]
-    E -.symlink.-> K[btop/]
-    F -.symlink.-> L[wofi/]
-    G -.symlink.-> M[nvim/]
-    H -.symlink.-> N[fastfetch/]
-    
-    style A fill:#282828,stroke:#fabd2f,color:#ebdbb2
-    style B fill:#3c3836,stroke:#b8bb26,color:#ebdbb2
-```
-
----
+- `config/` contains the active Lua modules. `legacy-conf-backup/` is archival.
+- `scripts/` contains desktop actions, setup helpers and health checks.
+- `systemd/user/` contains optional user units. `diagnosticsd/` contains the Python daemon and tests.
+- Application directories are linked into `~/.config` by the installer.
 
 ## System Architecture
 
-### Boot to Desktop Flow
-
-```mermaid
-sequenceDiagram
-    participant Boot as System Boot
-    participant DM as ly-dm
-    participant Hypr as Hyprland
-    participant Conf as Config Files
-    participant Apps as Applications
-    
-    Boot->>DM: Start Display Manager
-    DM->>DM: User Login
-    DM->>Hypr: Execute Hyprland
-    Hypr->>Conf: Read hyprland.conf
-    Conf->>Conf: Source variables.conf
-    Conf->>Conf: Source monitors.conf
-    Conf->>Conf: Source keybinds.conf
-    Conf->>Conf: Source windowrules.conf
-    Conf->>Conf: Source autostart.conf
-    Hypr->>Apps: Launch waybar
-    Hypr->>Apps: Launch hyprpaper
-    Hypr->>Apps: Launch notification daemon
-    Apps-->>Hypr: Services Running
-    Hypr->>DM: Desktop Ready
-```
-
-### Configuration Loading Order
-
-```mermaid
-graph TD
-    A[hyprland.conf] --> B[variables.conf]
-    B --> C[monitors.conf]
-    C --> D[keybinds.conf]
-    D --> E[windowrules.conf]
-    E --> F[autostart.conf]
-    
-    F --> G[waybar]
-    F --> H[hyprpaper]
-    F --> I[notification daemon]
-    F --> J[polkit agent]
-    
-    style A fill:#fb4934,stroke:#282828,color:#282828
-    style F fill:#b8bb26,stroke:#282828,color:#282828
-```
-
-### Application Launch Flow
-
-```mermaid
-flowchart LR
-    A[User Input] --> B{Keybind Detected}
-    B --> C[Hyprland Executor]
-    C --> D{Application Type}
-    
-    D -->|Terminal| E[kitty]
-    D -->|Launcher| F[wofi]
-    D -->|Browser| G[firefox]
-    
-    E --> H[Read Config]
-    F --> I[Read Config]
-    G --> J[Read Config]
-    
-    H --> K{Symlink?}
-    I --> K
-    J --> K
-    
-    K -->|Yes| L[~/.config/hypr/app/]
-    K -->|No| M[Standard Path]
-    
-    L --> N[Apply Configuration]
-    M --> N
-    
-    N --> O[Window Rules Applied]
-    O --> P[Application Running]
-    
-    style B fill:#fabd2f,stroke:#282828,color:#282828
-    style K fill:#83a598,stroke:#282828,color:#282828
-```
-
----
+`hyprland.lua` loads `init.lua`, which defines application commands and loads environment, monitors,
+appearance, rules, autostart and keybindings in that order. At login, awww and Waypaper restore the
+wallpaper. Waybar, Quickshell, hypridle and the user services provide the desktop.
 
 ## Configuration Components
 
-### Hyprland Core Files
-
-#### hyprland.conf
-
-Main configuration entry point that sources all modular configs.
-
-**Key Sections**:
-
-```conf
-# Source modular configurations
-source = ~/.config/hypr/variables.conf
-source = ~/.config/hypr/monitors.conf
-source = ~/.config/hypr/keybinds.conf
-source = ~/.config/hypr/windowrules.conf
-source = ~/.config/hypr/autostart.conf
-
-# General settings (consolidated)
-general {
-    gaps_in = 5
-    gaps_out = 10
-    border_size = 2
-    col.active_border = rgb(b8bb26)
-    col.inactive_border = rgb(3c3836)
-    layout = dwindle
-    resize_on_border = true
-    extend_border_grab_area = 15
-}
-
-# Decoration (consolidated)
-decoration {
-    rounding = 8
-    active_opacity = 1.0
-    inactive_opacity = 0.9
-    drop_shadow = true
-    shadow_range = 4
-    shadow_render_power = 3
-    col.shadow = rgba(1a1a1aee)
-    dim_inactive = true
-    dim_strength = 0.2
-}
-
-# Animations (fixed syntax)
-animations {
-    enabled = true
-    bezier = myBezier, 0.05, 0.9, 0.1, 1.05
-    animation = windows, 1, 7, myBezier
-    animation = windowsOut, 1, 7, default, popin 80%
-    animation = border, 1, 10, default
-    animation = fade, 1, 7, default
-    animation = workspaces, 1, 6, default
-}
-
-# Misc optimizations
-misc {
-    vfr = true
-    disable_hyprland_logo = true
-    disable_splash_rendering = true
-}
-```
-
-#### variables.conf
-
-Environment variables and global settings.
-
-```conf
-# GTK Theme
-env = GTK_THEME,Gruvbox-Dark
-
-# Qt Theme
-env = QT_QPA_PLATFORMTHEME,qt5ct
-env = QT_STYLE_OVERRIDE,kvantum
-
-# Cursor Theme
-env = XCURSOR_THEME,Adwaita
-env = XCURSOR_SIZE,24
-
-# Default Applications
-env = TERMINAL,kitty
-env = BROWSER,firefox
-env = EDITOR,nvim
-
-# Wayland Environment
-env = XDG_CURRENT_DESKTOP,Hyprland
-env = XDG_SESSION_TYPE,wayland
-env = XDG_SESSION_DESKTOP,Hyprland
-
-# Graphics
-env = GBM_BACKEND,nvidia-drm
-env = __GLX_VENDOR_LIBRARY_NAME,nvidia
-env = WLR_NO_HARDWARE_CURSORS,1
-```
-
-#### monitors.conf
-
-Display configuration.
-
-```conf
-# Laptop display
-monitor = eDP-1, 1920x1080@60, 0x0, 1.0
-
-# External monitor (if connected)
-monitor = HDMI-A-1, 1920x1080@60, 1920x0, 1.0
-
-# Fallback for unknown monitors
-monitor = , preferred, auto, 1.0
-```
-
-#### keybinds.conf
-
-Keyboard shortcuts (conflicts resolved).
-
-**Window Management**:
-
-```conf
-# Focus
-bind = SUPER, H, movefocus, l
-bind = SUPER, L, movefocus, r
-bind = SUPER, K, movefocus, u
-bind = SUPER, J, movefocus, d
-
-# Move windows
-bind = SUPER SHIFT, H, movewindow, l
-bind = SUPER SHIFT, L, movewindow, r
-bind = SUPER SHIFT, K, movewindow, u
-bind = SUPER SHIFT, J, movewindow, d
-
-# Resize (fixed: bind -> binde for repeat)
-binde = SUPER CTRL, H, resizeactive, -40 0
-binde = SUPER CTRL, L, resizeactive, 40 0
-binde = SUPER CTRL, K, resizeactive, 0 -40
-binde = SUPER CTRL, J, resizeactive, 0 40
-
-# Fine resize (new)
-binde = SUPER ALT, H, resizeactive, -10 0
-binde = SUPER ALT, L, resizeactive, 10 0
-binde = SUPER ALT, K, resizeactive, 0 -10
-binde = SUPER ALT, J, resizeactive, 0 10
-```
-
-**Application Launchers**:
-
-```conf
-# Terminal
-bind = SUPER, RETURN, exec, kitty
-
-# Application launcher (conflict resolved: removed R for reload)
-bind = SUPER, D, exec, wofi --show drun
-
-# Browser
-bind = SUPER, B, exec, firefox
-
-# File manager
-bind = SUPER, E, exec, thunar
-```
-
-**System Controls**:
-
-```conf
-# Close window
-bind = SUPER, Q, killactive
-
-# Exit Hyprland
-bind = SUPER SHIFT, M, exit
-
-# Lock screen
-bind = SUPER, ESCAPE, exec, hyprlock
-
-# Logout menu
-bind = SUPER SHIFT, ESCAPE, exec, wlogout
-
-# Screenshot
-bind = , PRINT, exec, grim -g "$(slurp)" - | wl-copy
-bind = SHIFT, PRINT, exec, grim - | wl-copy
-```
-
-#### windowrules.conf
-
-Window-specific behavior (migrated to v2 syntax).
-
-```conf
-# Float specific windows
-windowrulev2 = float, class:^(pavucontrol)$
-windowrulev2 = float, class:^(blueman-manager)$
-windowrulev2 = float, class:^(nm-connection-editor)$
-
-# Workspace assignments
-windowrulev2 = workspace 2, class:^(firefox)$
-windowrulev2 = workspace 3, class:^(Code)$
-windowrulev2 = workspace 4, class:^(spotify)$
-
-# Opacity rules
-windowrulev2 = opacity 0.95 0.85, class:^(kitty)$
-windowrulev2 = opacity 1.0 1.0, class:^(firefox)$
-
-# Size rules
-windowrulev2 = size 800 600, class:^(pavucontrol)$
-windowrulev2 = center, class:^(pavucontrol)$
-```
-
-#### autostart.conf
-
-Services launched at startup.
-
-```conf
-# Status bar
-exec-once = waybar &
-
-# Wallpaper
-exec-once = hyprpaper &
-
-# Notification daemon (if using swaync)
-exec-once = swaync &
-
-# Authentication agent
-exec-once = /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 &
-
-# Network manager applet
-exec-once = nm-applet --indicator &
-
-# Battery notifications
-exec-once = ~/.config/hypr/battery-notify/battery_notify.sh &
-```
-
----
+The HP Victus uses eDP-1 at 60 Hz and a portrait HDMI-A-1. Other outputs use preferred modes.
+Keep the idle lock without DPMS blanking on this panel. Fan controls expect two NBFC channels.
+Manual or mixed control returns to automatic on the next toggle. Unreadable state blocks changes.
+Keep portal routing explicit for Hyprland screencasting, GTK file selection and KDE Connect remote input.
 
 ## Theme System
 
@@ -781,132 +330,51 @@ color15 #fbf1c7
 
 ## Installation
 
-### Prerequisites
+Use Hyprland 0.56 with Lua support. Install Waybar, Quickshell, awww, Waypaper, SwayNC,
+hypridle, hyprlock, Kitty, Dolphin, Wofi, jq, curl, Python 3.11+, hyprsunset and the
+desktop portals listed above. Black and white mode also needs hyprshade. Review `init.lua`
+and `config/autostart.lua` for local application choices before login.
 
-**Required Packages** (Arch Linux):
-
-```bash
-sudo pacman -S hyprland waybar kitty wofi ly polkit-gnome \
-               network-manager-applet fastfetch btop neovim \
-               grim slurp wl-clipboard hyprpaper
-```
-
-**AUR Packages**:
+Clone into an unused `~/.config/hypr` and run from that directory.
 
 ```bash
-yay -S hyprlock-git
+bash scripts/install-links.sh --dry-run
+bash scripts/install-links.sh --install
+bash scripts/setup-diagnostics.sh
 ```
 
-### Setup Process
-
-#### Step 1: Clone Repository
-
-```bash
-# Backup existing configs if any
-mv ~/.config/hypr ~/.config/hypr.bak
-
-# Clone this repository
-cd ~/.config
-git clone <your-repo-url> hypr
-cd hypr
-```
-
-#### Step 2: Create Symlinks
-
-**Automated Method**:
-
-```bash
-# Use the provided script
-bash hypr_symlink.sh
-```
-
-**Manual Method**:
-
-```bash
-# Remove existing configs
-rm -rf ~/.config/kitty
-rm -rf ~/.config/waybar
-rm -rf ~/.config/btop
-rm -rf ~/.config/wofi
-rm -rf ~/.config/nvim
-rm -rf ~/.config/fastfetch
-
-# Create symlinks
-ln -s ~/.config/hypr/kitty ~/.config/kitty
-ln -s ~/.config/hypr/waybar ~/.config/waybar
-ln -s ~/.config/hypr/btop ~/.config/btop
-ln -s ~/.config/hypr/wofi ~/.config/wofi
-ln -s ~/.config/hypr/nvim ~/.config/nvim
-ln -s ~/.config/hypr/fastfetch ~/.config/fastfetch
-```
-
-#### Step 3: Verify Symlinks
-
-```bash
-ls -la ~/.config | grep '\->'
-```
-
-Expected output shows arrows pointing to `hypr/` subdirectories:
-
-```
-kitty -> /home/user/.config/hypr/kitty
-waybar -> /home/user/.config/hypr/waybar
-btop -> /home/user/.config/hypr/btop
-...
-```
-
-#### Step 4: Configure Display Manager
-
-```bash
-# Enable ly-dm
-sudo systemctl enable ly.service
-sudo systemctl start ly.service
-```
-
-#### Step 5: Set Wallpaper
-
-```bash
-# Create wallpaper directory
-mkdir -p ~/Pictures/wallpaper
-
-# Copy your wallpaper
-cp /path/to/wallpaper.jpg ~/Pictures/wallpaper/
-
-# Edit hyprpaper.conf to point to your wallpaper
-```
-
-#### Step 6: First Login
-
-1. Logout of current session
-2. At ly-dm, select Hyprland
-3. Login with credentials
-4. Desktop should load with all configurations applied
-
-### Post-Installation
-
-**Verify Services**:
-
-```bash
-# Check Waybar
-ps aux | grep waybar
-
-# Check wallpaper daemon
-ps aux | grep hyprpaper
-
-# Check all Hyprland processes
-hyprctl clients
-```
-
-**Test Keybindings**:
-
-- `SUPER + RETURN` - Open terminal
-- `SUPER + D` - Launch application menu
-- `SUPER + Q` - Close window
-- `SUPER + 1-9` - Switch workspaces
-
----
+The installer skips correct links and saves existing application paths in
+`~/.config/.hypr-link-backups`. Run `bash scripts/install-links.sh --restore`
+to undo managed links. Restore skips paths replaced by the user. Service setup is separate.
+See Maintenance for the battery and portal units. Choose a wallpaper in Waypaper,
+then run `bash scripts/health-check.sh` inside Hyprland.
 
 ## Keybindings
+
+### Workbench
+
+Open the dashboard with `SUPER+D`. Use the search mode selector for Apps, Projects,
+Actions or Shortcuts. Projects scans `~/Main`, `~/Rice`, `~/PycharmProjects`,
+`~/Projects` and `~/.config` plus top-level home repositories when selected.
+Select a project, then choose Claude or Codex to start or resume its tmux session.
+The original interactive picker remains on `SUPER+SHIFT+D`. Lua 5.4+ is needed for shortcut search.
+
+Actions opens diagnostics, wallpaper and display pickers, the power toggle, health checks,
+updates and workspace profiles. Each profile explicitly focuses its numbered workspace
+and launches installed applications. Repeated launches may open new windows.
+
+| Workspace | Profile | Applications |
+|---|---|---|
+| 1 | Development | Kitty, Neovim, Zen |
+| 2 | Research | Zen, Okular, Obsidian |
+| 3 | Monitoring | btop, user journal |
+| 4 | Communication | Thunderbird, Vesktop, Telegram |
+| 5 | Focus | Neovim |
+
+In Diagnostics → Overview, choose a metric and a 1h, 6h or 24h range. The minute
+samples leave gaps when data is unavailable. NVIDIA utilization requires an active
+DRM device and `nvidia-smi`. The dashboard falls back to `sysinfo.sh` when diagnostics
+is offline. Waybar refreshes fan and power state after a toggle and every 60 seconds.
 
 ### Display modes
 
@@ -1089,7 +557,7 @@ waybar --log-level debug
    hyprctl reload
    ```
 
-3. Check for conflicts (conflicts with R and N resolved in keybinds_fix.sh)
+3. Check for conflicts with `hyprctl binds -j`.
 
 #### Symlinks Broken
 
@@ -1105,9 +573,9 @@ ls -la ~/.config/kitty
 **Solution**:
 
 ```bash
-# Recreate symlink
-rm ~/.config/kitty
-ln -s ~/.config/hypr/kitty ~/.config/kitty
+cd ~/.config/hypr
+bash scripts/install-links.sh --dry-run
+bash scripts/install-links.sh --install
 ```
 
 #### Theme Not Applied
@@ -1159,6 +627,12 @@ hyprctl activeworkspace
 ---
 
 ## Maintenance
+
+Run `bash scripts/validate.sh` for offline validation. The daemon imports the adjacent legacy
+`history.csv` once into `history.sqlite3` and retains the CSV. From `diagnosticsd/`, run
+`python3 -m diagnosticsd --export-csv > export.csv` for a fresh copy. Use a separate output file.
+The loopback API on port 17373 serves `/health`, `/findings`, `/history?limit=1440` and
+`/snapshot` (health and findings together). Restart diagnosticsd after updating its code.
 
 ### One-Time Setup
 
@@ -1213,7 +687,7 @@ ls -la ~/.config | grep '\->'
 ```bash
 # Review and clean backups
 cd ~/.config/hypr
-rm -rf waybar/bak_*  # Keep only recent backups
+ls -ld waybar/bak_*
 
 # Update themes
 # Check for theme updates in respective repositories
@@ -1265,39 +739,7 @@ hyprctl reload
 
 ## Scripts Reference
 
-### Automation Scripts
-
-**hypr_consolidate.sh** - Configuration cleanup
-
-- Merges duplicate blocks
-- Fixes syntax errors
-- Optimizes config structure
-
-**hypr_symlink.sh** - Symlink automation
-
-- Creates all required symlinks
-- Verifies link integrity
-- Handles existing configs
-
-**kitty_warm.sh** - Kitty theme adjustment
-
-- Adjusts background warmth
-- Updates cursor colors
-- Applies Gruvbox palette
-
-**waybar_fix.sh** - Waybar corrections
-
-- Fixes syntax errors
-- Updates module configuration
-- Applies Gruvbox elongated theme
-
-**keybinds_fix.sh** - Keybinding resolution
-
-- Removes conflicts
-- Updates deprecated syntax
-- Adds fine-grained controls
-
----
+See `scripts/install-links.sh` for link management and Maintenance for service setup.
 
 ## Credits and Resources
 
