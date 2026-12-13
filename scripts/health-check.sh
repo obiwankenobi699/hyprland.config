@@ -33,12 +33,31 @@ else
     wn "Hyprland binary not found — skipped Lua validation"
 fi
 if command -v hyprctl >/dev/null; then
-    config_errors=$(hyprctl configerrors 2>/dev/null)
-    if [ -z "$config_errors" ] || [ "$config_errors" = "ok" ]; then
+    if ! config_errors=$(hyprctl configerrors 2>&1); then
+        bad "Cannot query Hyprland: $config_errors"
+    elif [ -z "$config_errors" ] || [ "$config_errors" = "ok" ]; then
         ok "hyprctl configerrors: clean"
     else
         bad "hyprctl configerrors: $config_errors"
     fi
+fi
+
+while read -r script; do
+    [[ -x "$HYPR/$script" ]] || bad "Missing or non-executable $script"
+done < <(grep -ohE '(scripts|quickshell/modules/overview)/[a-zA-Z0-9_-]+[.]sh' "$HYPR"/config/{keybinds,autostart}.lua | sort -u)
+while IFS= read -r link; do
+    wn "Broken config link: $link"
+done < <(find "$HOME/.config" -maxdepth 1 -xtype l)
+if systemctl --user is-active --quiet diagnosticsd.service &&
+    curl -fsS --max-time 3 http://127.0.0.1:17373/health | jq -e '.metrics | type == "object"' >/dev/null; then
+    ok "diagnosticsd API"
+else
+    wn "diagnosticsd service or API unavailable"
+fi
+if ! units=$(systemctl --user --failed --plain --no-legend --no-pager); then
+    wn "Cannot check failed user units"
+elif [[ -n $units ]]; then
+    wn "Failed user units: $units"
 fi
 
 # ── 2. autostart daemons ──────────────────────────────
@@ -170,7 +189,9 @@ if command -v pacman >/dev/null 2>&1; then
     for helper in yay paru; do
         command -v "$helper" >/dev/null 2>&1 && helper_count=$((helper_count+1))
     done
-    if [ "$helper_count" -le 1 ]; then
+    if [ "$helper_count" -eq 0 ]; then
+        note "No AUR helper installed"
+    elif [ "$helper_count" -eq 1 ]; then
         ok "one AUR helper installed"
     else
         wn "multiple AUR helpers installed — keep one to reduce duplicated caches and workflows"
