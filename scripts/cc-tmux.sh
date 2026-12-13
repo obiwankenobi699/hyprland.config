@@ -28,47 +28,35 @@ case "$agent" in
 esac
 command -v "$agent" >/dev/null 2>&1 || { echo "$agent is not installed"; exit 1; }
 
-# ── where to look for git projects (edit to taste) ──
-ROOTS=("$HOME/Main" "$HOME/Rice" "$HOME/PycharmProjects" "$HOME/.config")
-
-# collect git repos: deep scan of the roots + shallow scan of ~ for top-level
-# repos (skipping hidden dirs), plus the hypr config itself
-mapfile -t projects < <(
-    for r in "${ROOTS[@]}"; do
-        [ -d "$r" ] && find "$r" -maxdepth 3 -name .git \( -type d -o -type f \) -prune 2>/dev/null \
-            | sed 's,/\.git$,,'
-    done
-    find "$HOME" -maxdepth 2 -name .git \( -type d -o -type f \) -not -path "$HOME/.*" -prune 2>/dev/null \
-        | sed 's,/\.git$,,'
-    printf '%s\n' "$HOME/.config/hypr"
-)
-# de-dupe, keep order
-mapfile -t projects < <(printf '%s\n' "${projects[@]}" | awk 'NF && !seen[$0]++')
-
-# ── pick one (or type a custom path) ──
-if command -v fzf >/dev/null 2>&1; then
-    # --print-query: line 1 = whatever you typed, line 2 = the highlighted match.
-    # Prefer a real match; otherwise fall back to the typed path → custom dirs work.
-    picker_status=0
-    out=$(printf '%s\n' "${projects[@]}" | sed "s,$HOME,~," \
-        | fzf --print-query --prompt='project (type a path for custom) ❯ ' \
-              --height=40% --reverse --border) || picker_status=$?
-    # Status 1 can still contain a typed custom path; 130 means cancelled.
-    case "$picker_status" in 0|1) ;; *) exit 0 ;; esac
-    query=$(printf '%s\n' "$out" | sed -n 1p)
-    pick=$(printf '%s\n' "$out" | sed -n 2p)
-    proj="${pick:-$query}"
-    proj="${proj/#\~/$HOME}"
+# The dashboard can supply a project while leaving agent selection interactive.
+if [[ -n $2 ]]; then
+    proj=$2
 else
-    echo "Select a project (last option = custom path):"
-    select p in "${projects[@]}" "↳ custom path…"; do
-        if [ "$p" = "↳ custom path…" ]; then
-            read -rp "Path: " proj; proj="${proj/#\~/$HOME}"
-        else
-            proj="$p"
-        fi
-        break
-    done
+    mapfile -t projects < <("$SCRIPTS/projects.sh")
+    if command -v fzf >/dev/null 2>&1; then
+        # --print-query: line 1 = whatever you typed, line 2 = the highlighted match.
+        # Prefer a real match; otherwise fall back to the typed path → custom dirs work.
+        picker_status=0
+        out=$(printf '%s\n' "${projects[@]}" | sed "s,$HOME,~," \
+            | fzf --print-query --prompt='project (type a path for custom) ❯ ' \
+                  --height=40% --reverse --border) || picker_status=$?
+        # Status 1 can still contain a typed custom path; 130 means cancelled.
+        case "$picker_status" in 0|1) ;; *) exit 0 ;; esac
+        query=$(printf '%s\n' "$out" | sed -n 1p)
+        pick=$(printf '%s\n' "$out" | sed -n 2p)
+        proj="${pick:-$query}"
+        proj="${proj/#\~/$HOME}"
+    else
+        echo "Select a project (last option = custom path):"
+        select p in "${projects[@]}" "↳ custom path…"; do
+            if [ "$p" = "↳ custom path…" ]; then
+                read -rp "Path: " proj; proj="${proj/#\~/$HOME}"
+            else
+                proj="$p"
+            fi
+            break
+        done
+    fi
 fi
 [ -z "$proj" ]   && { echo "no project chosen"; exit 1; }
 [ -d "$proj" ]   || { echo "not a directory: $proj"; exit 1; }

@@ -12,6 +12,73 @@ Rectangle {
     property var sessions: []
     signal requestClose()
 
+    signal requestDiagnostics()
+    readonly property string scripts: Quickshell.env("HOME") + "/.config/hypr/scripts/"
+    property var projects: []
+    property var shortcuts: []
+    readonly property int mode: modePicker.currentIndex
+    readonly property var actions: [
+        {name: "View diagnostics", page: "diagnostics"},
+        {name: "Search shortcuts", page: "shortcuts"},
+        {name: "Display modes", command: [scripts + "display-mode.sh", "menu"]},
+        {name: "Toggle power profile", command: [scripts + "toggle-profile.sh"]},
+        {name: "Choose wallpaper", command: ["waypaper"]},
+        {name: "Choose lock wallpaper", command: [scripts + "lock-wallpaper-select.sh"]},
+        {name: "Check desktop health", command: ["kitty", "--hold", "-e", scripts + "health-check.sh"]},
+        {name: "System update", command: ["kitty", "--class", "system-maintenance", "-e", scripts + "system-update.sh"]}
+    ].concat(["Development", "Research", "Monitoring", "Communication", "Focus"].map(
+        (name, i) => ({name: "Workspace " + (i + 1) + " · " + name, command: [scripts + "workspace-profile.sh", name]})))
+    readonly property var results: {
+        const query = searchField.text.trim().toLowerCase();
+        const entries = mode === 1 ? projects : mode === 2 ? actions : shortcuts;
+        return entries.filter(item => item.name.toLowerCase().includes(query));
+    }
+
+    function selectMode(index) {
+        modePicker.currentIndex = index;
+        searchField.clear();
+        focusSearch();
+    }
+
+    function activate(entry) {
+        if (!entry || mode === 3) return;
+        if (entry.page === "diagnostics") {
+            requestDiagnostics();
+        } else if (entry.page === "shortcuts") {
+            selectMode(3);
+        } else {
+            Quickshell.execDetached(entry.command);
+            requestClose();
+        }
+    }
+
+    Process {
+        id: projectRead
+        command: [launcher.scripts + "projects.sh", "--details"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    launcher.projects = JSON.parse(text).map(item => ({
+                        name: item.path.replace(Quickshell.env("HOME"), "~") + "  ·  " + item.info,
+                        command: ["kitty", "-e", launcher.scripts + "cc-tmux.sh", "", item.path]
+                    }));
+                } catch (e) { launcher.projects = []; }
+            }
+        }
+    }
+    Process {
+        id: shortcutRead
+        command: ["lua", launcher.scripts + "shortcuts.lua"]
+        stdout: StdioCollector {
+            onStreamFinished: launcher.shortcuts = text.trim().split("\n").filter(Boolean)
+                .map(row => ({name: row.replace("\t", "    ·    ")}))
+        }
+    }
+    readonly property bool browsingProjects: active && mode === 1
+    readonly property bool browsingShortcuts: active && mode === 3
+    onBrowsingProjectsChanged: if (browsingProjects) projectRead.running = true
+    onBrowsingShortcutsChanged: if (browsingShortcuts) shortcutRead.running = true
+
     Process {
         id: sessionRead
         command: ["bash", "-c", "tmux list-sessions -F '#{session_name}' 2>/dev/null | jq -Rsc 'split(\"\\n\") | map(select(length > 0))'"]
@@ -93,6 +160,7 @@ Rectangle {
         id: appsModel
         values: {
             const query = searchField.text.trim().toLowerCase();
+            if (launcher.mode !== 0) return [];
             return DesktopEntries.applications.values
                 .filter(entry => {
                     if (entry.noDisplay)
@@ -138,7 +206,7 @@ Rectangle {
                 }
                 Text {
                     text: searchField.text.trim()
-                        ? appsModel.values.length + " matches"
+                        ? (launcher.mode ? launcher.results.length : appsModel.values.length) + " matches"
                         : "Projects, sessions & applications"
                     color: Theme.gray
                     font.family: Theme.font
@@ -158,7 +226,7 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
-            WorkButton { text: "Projects"; onClicked: launcher.runTool("cc-tmux.sh") }
+            WorkButton { text: "Projects"; onClicked: launcher.selectMode(1) }
             WorkButton { text: "Agents"; onClicked: launcher.runTool("cc-monitor.sh") }
             WorkButton {
                 text: "Review diff"
@@ -204,8 +272,8 @@ Rectangle {
             implicitHeight: 46
             leftPadding: 42
             rightPadding: 14
-            placeholderText: "Search applications…"
-            Accessible.name: "Search all applications"
+            placeholderText: "Search " + modePicker.currentText.toLowerCase() + "…"
+            Accessible.name: placeholderText
             color: Theme.fg
             placeholderTextColor: Theme.gray
             selectionColor: Theme.orange
@@ -236,21 +304,58 @@ Rectangle {
             }
 
             Keys.onDownPressed: {
-                if (appsGrid.count > 0) {
+                if (launcher.mode && resultList.count) {
+                    resultList.currentIndex = 0;
+                    resultList.forceActiveFocus();
+                } else if (appsGrid.count > 0) {
                     appsGrid.currentIndex = 0;
                     appsGrid.forceActiveFocus();
                 }
             }
-            Keys.onReturnPressed: launcher.launch(appsModel.values[0])
-            Keys.onEnterPressed: launcher.launch(appsModel.values[0])
+            Keys.onReturnPressed: launcher.mode ? launcher.activate(launcher.results[0]) : launcher.launch(appsModel.values[0])
+            Keys.onEnterPressed: launcher.mode ? launcher.activate(launcher.results[0]) : launcher.launch(appsModel.values[0])
         }
 
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
+            ListView {
+                id: resultList
+                visible: launcher.mode !== 0
+                anchors.fill: parent
+                clip: true
+                spacing: 4
+                model: visible ? launcher.results : []
+                ScrollBar.vertical: ScrollBar {}
+                Keys.onReturnPressed: launcher.activate(launcher.results[currentIndex])
+                Keys.onEnterPressed: launcher.activate(launcher.results[currentIndex])
+                delegate: ItemDelegate {
+                    id: result
+                    required property var modelData
+                    width: resultList.width - 10
+                    height: 44
+                    onClicked: launcher.activate(modelData)
+                    background: Rectangle {
+                        radius: 8
+                        color: result.hovered || (resultList.activeFocus && result.ListView.isCurrentItem)
+                            ? Theme.bg4 : Theme.bg2
+                    }
+                    contentItem: Text {
+                        text: result.modelData.name
+                        textFormat: Text.PlainText
+                        color: Theme.fg
+                        font.family: Theme.font
+                        font.pixelSize: 12
+                        elide: Text.ElideMiddle
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+            }
+
             GridView {
                 id: appsGrid
+                visible: launcher.mode === 0
                 anchors.fill: parent
                 clip: true
                 model: appsModel
@@ -341,7 +446,7 @@ Rectangle {
 
             Column {
                 anchors.centerIn: parent
-                visible: appsModel.values.length === 0
+                visible: launcher.mode ? !launcher.results.length : !appsModel.values.length
                 spacing: 8
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -352,7 +457,7 @@ Rectangle {
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "No applications match “" + searchField.text + "”"
+                    text: projectRead.running && launcher.mode === 1 ? "Reading projects…" : "No matches"
                     color: Theme.gray
                     font.family: Theme.font
                     font.pixelSize: 12
@@ -362,12 +467,25 @@ Rectangle {
 
         RowLayout {
             Layout.fillWidth: true
+            ComboBox {
+                id: modePicker
+                model: ["Apps", "Projects", "Actions", "Shortcuts"]
+                Accessible.name: "Search mode"
+                onActivated: index => launcher.selectMode(index)
+                palette.button: Theme.bg2
+                palette.base: Theme.bg2
+                palette.text: Theme.fg
+                palette.buttonText: Theme.fg
+                palette.highlight: Theme.orange
+            }
             WorkButton {
+                visible: launcher.mode === 0
                 text: launcher.showAll ? "Favorites" : "All apps"
                 onClicked: launcher.showAll = !launcher.showAll
             }
             Text {
-                text: "ENTER launch · ESC close"
+                visible: launcher.width > 460
+                text: launcher.mode === 3 ? "ESC close" : "ENTER launch · ESC close"
                 color: Theme.gray
                 font.family: Theme.font
                 font.pixelSize: 11

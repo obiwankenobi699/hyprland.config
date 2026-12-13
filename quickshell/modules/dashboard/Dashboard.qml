@@ -221,6 +221,7 @@ Scope {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 active: dashScope.dashOpen && dashScope.page === "home"
+                onRequestDiagnostics: dashScope.page = "diagnostics"
                 onRequestClose: {
                     dashScope.dashOpen = false;
                     dashScope.page = "home";
