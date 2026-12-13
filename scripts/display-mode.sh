@@ -14,37 +14,55 @@ die() {
     exit 1
 }
 
-find_mode() {
-    awk -F '|' -v wanted="$1" '$1 == wanted { print; found=1 } END { exit !found }' "$mode_config"
+modes() {
+    awk -F '|' 'NF == 5 && $1 ~ /^[a-z][a-z0-9_-]*$/ && $2 != "" &&
+        $3 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ && $5 ~ /^[a-zA-Z0-9_-]+$/' "$mode_config"
 }
 
-apply_mode() {
-    local mode="$1" entry label temperature gamma shader
-    entry=$(find_mode "$mode") || die "Unknown display mode: $mode"
-    IFS='|' read -r mode label temperature gamma shader <<< "$entry"
+find_mode() {
+    modes | awk -F '|' -v wanted="$1" '$1 == wanted { print; found=1 } END { exit !found }'
+}
 
-    command -v hyprsunset >/dev/null 2>&1 || die "hyprsunset is not installed"
-    if [[ "$mode" == bw && ( ! -x "$(command -v hyprshade 2>/dev/null || true)" || ! -f "$shader_dir/$shader.glsl" ) ]]; then
-        die "Black & White requires hyprshade and the grayscale shader"
-    fi
+activate() {
+    local mode label temperature gamma shader pid
+    IFS='|' read -r mode label temperature gamma shader <<< "$1"
     pkill -x hyprsunset 2>/dev/null || true
     if [[ "$temperature" == 6500 && "$gamma" == 100 ]]; then
         hyprsunset -i >/dev/null 2>&1 &
     else
         hyprsunset -t "$temperature" -g "$gamma" >/dev/null 2>&1 &
     fi
-
-    if command -v hyprshade >/dev/null 2>&1; then
-        hyprshade off >/dev/null 2>&1 || true
-        if [[ "$shader" != off && -f "$shader_dir/$shader.glsl" ]]; then
-            hyprshade on "$shader" >/dev/null 2>&1 || die "Could not activate the $label shader"
-        fi
-    elif [[ "$shader" != off ]]; then
-        notify-send -u low "Display mode" "$label temperature applied; install hyprshade for the filter" 2>/dev/null || true
+    pid=$!
+    sleep 0.25
+    kill -0 "$pid" 2>/dev/null || return 1
+    if [[ $shader != off ]]; then
+        hyprshade on "$shader" >/dev/null 2>&1
+    elif command -v hyprshade >/dev/null 2>&1; then
+        hyprshade off >/dev/null 2>&1
     fi
+}
 
-    mkdir -p "$state_dir"
-    printf '%s\n' "$mode" > "$state_file"
+apply_mode() {
+    local mode="$1" entry label temperature gamma shader previous=standard old_entry pending
+    entry=$(find_mode "$mode") || die "Unknown display mode: $mode"
+    IFS='|' read -r mode label temperature gamma shader <<< "$entry"
+    command -v hyprsunset >/dev/null 2>&1 || die "hyprsunset is not installed"
+    if [[ $shader != off ]] && { ! command -v hyprshade >/dev/null || [[ ! -f $shader_dir/$shader.glsl ]]; }; then
+        die "$label requires hyprshade and the $shader shader"
+    fi
+    mkdir -p "$state_dir" || die "Cannot create state directory"
+    [[ -r $state_file ]] && previous=$(<"$state_file")
+    old_entry=$(find_mode "$previous" || find_mode standard)
+    pending=$(mktemp "$state_dir/.display-mode.XXXXXX") || die "Cannot create temporary state"
+    if ! printf '%s\n' "$mode" > "$pending"; then
+        unlink "$pending"
+        die "Cannot write display state"
+    fi
+    if ! activate "$entry" || ! mv -T "$pending" "$state_file"; then
+        unlink "$pending"
+        [[ -n $old_entry ]] && activate "$old_entry" || die "$label failed and the previous mode could not be restored"
+        die "$label failed. Restored previous mode."
+    fi
     notify-send -t 1800 -u low "Display mode" "$label" 2>/dev/null || true
 }
 
@@ -52,13 +70,13 @@ show_menu() {
     local current=""
     [[ -r "$state_file" ]] && current=$(<"$state_file")
     local selected
-    selected=$(awk -F '|' -v current="$current" '{
+    selected=$(modes | awk -F '|' -v current="$current" '{
         marker = ($1 == current ? "●" : "○")
         print marker "  " $2 "\t" $1
-    }' "$mode_config" |
+    }' |
         wofi --dmenu --prompt "Display mode" --insensitive 2>/dev/null |
         awk -F '\t' '{ print $2 }' || true)
-    [[ -n "${selected:-}" ]] && apply_mode "$selected"
+    [[ -z $selected ]] || apply_mode "$selected"
 }
 
 case "${1:-menu}" in
@@ -70,6 +88,5 @@ case "${1:-menu}" in
             apply_mode standard
         fi
         ;;
-    standard|bw) apply_mode "$1" ;;
-    *) die "Usage: $0 {menu|restore|standard|cinematic|bw|night|reading|vivid}" ;;
+    *) apply_mode "$1" ;;
 esac
