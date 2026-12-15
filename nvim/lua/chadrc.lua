@@ -6,7 +6,7 @@
 local M = {}
 
 M.base46 = {
-	theme = "gruvbox",
+	theme = vim.g.desktop_theme or "gruvbox",
 
 	-- hl_override = {
 	-- 	Comment = { italic = true },

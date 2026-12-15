@@ -2,7 +2,7 @@ return function()
     -- Intel is the primary renderer; NVIDIA remains available for per-app offload.
     hl.env("AQ_DRM_DEVICES", "/dev/dri/card1:/dev/dri/card0")
 
-    hl.env("XCURSOR_THEME", "Gruvbox-Retro")
+    hl.env("XCURSOR_THEME", require("themes.current.palette").cursor)
     hl.env("XCURSOR_SIZE", "24")
     hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 

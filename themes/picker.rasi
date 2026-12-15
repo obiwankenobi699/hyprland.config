@@ -1,0 +1,20 @@
+* {
+    background-color: transparent;
+    text-color: #ebdbb2;
+    font: "JetBrainsMono Nerd Font 11";
+}
+window {
+    width: 440px;
+    background-color: #1d2021;
+    border: 2px;
+    border-color: #83a598;
+    border-radius: 16px;
+}
+mainbox { children: [ inputbar, listview ]; padding: 18px; spacing: 12px; }
+inputbar { children: [ prompt, entry ]; spacing: 14px; padding: 6px 10px; }
+prompt { text-color: #83a598; }
+entry { placeholder: "Search…"; placeholder-color: #a89984; }
+listview { lines: 5; spacing: 4px; scrollbar: false; }
+element { padding: 11px 10px; border-radius: 8px; }
+element selected { background-color: #3c3836; }
+element-text { vertical-align: 0.5; }

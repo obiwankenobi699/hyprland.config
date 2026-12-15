@@ -27,7 +27,7 @@
     "custom/power": {
         "format": "󰐥",
         "tooltip": false,
-        "on-click": "wlogout"
+        "on-click": "wlogout --css ~/.config/hypr/themes/current/wlogout.css"
     },
 
     "custom/powerprofile": {
@@ -119,13 +119,13 @@
         "tooltip": false,
         "format": "{} {icon}",
         "format-icons": {
-            "notification": "󰂚<span foreground='#fe8019'><sup></sup></span>",
+            "notification": "󰂚<span><sup></sup></span>",
             "none": "󰂜",
-            "dnd-notification": "󰂛<span foreground='#fe8019'><sup></sup></span>",
+            "dnd-notification": "󰂛<span><sup></sup></span>",
             "dnd-none": "󰂛",
-            "inhibited-notification": "󰂚<span foreground='#fe8019'><sup></sup></span>",
+            "inhibited-notification": "󰂚<span><sup></sup></span>",
             "inhibited-none": "󰂜",
-            "dnd-inhibited-notification": "󰂛<span foreground='#fe8019'><sup></sup></span>",
+            "dnd-inhibited-notification": "󰂛<span><sup></sup></span>",
             "dnd-inhibited-none": "󰂛"
         },
         "return-type": "json",

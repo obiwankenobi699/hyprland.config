@@ -1,0 +1,14 @@
+@import "/etc/wlogout/style.css";
+
+window { background-color: alpha(#1d2021, 0.90); }
+button {
+    color: #ebdbb2;
+    background-color: #282828;
+    border: 1px solid #504945;
+    border-radius: 12px;
+    margin: 6px;
+}
+button:focus, button:active, button:hover {
+    background-color: #504945;
+    border-color: #83a598;
+}

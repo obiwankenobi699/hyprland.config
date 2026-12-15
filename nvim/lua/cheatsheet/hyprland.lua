@@ -9,10 +9,11 @@ return {
     { "SUPER + Return", "Terminal" },
     { "SUPER + SHIFT + D", "Agent cockpit" },
     { "SUPER + SHIFT + E", "Exit Hyprland" },
+    { "SUPER + SHIFT + T", "Theme picker" },
     { "SUPER + T", "Terminal" },
     { "SUPER + TAB", "Workspace overview" },
     { "XF86Calculator", "Calculator" },
-    { "XF86Launch2", "HP Manager" },
+    { "XF86Launch2", "Theme picker (OMEN)" },
   } },
   { title = "Windows", badge = "windows", items = {
     { "Insert", "Float window" },

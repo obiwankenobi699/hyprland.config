@@ -1,12 +1,13 @@
 return function()
+    local palette = require("themes.current.palette")
     hl.config({
         general = {
             gaps_in = 6,
             gaps_out = 12,
             border_size = 2,
             col = {
-                active_border = { colors = { "rgba(b8bb26ff)", "rgba(83a598ff)", "rgba(fe8019ff)" }, angle = 45 },
-                inactive_border = "rgba(665c5488)",
+                active_border = { colors = { palette.green, palette.blue, palette.orange }, angle = 45 },
+                inactive_border = palette.inactive,
             },
             resize_on_border = true,
             extend_border_grab_area = 15,
@@ -24,12 +25,12 @@ return function()
             shadow = {
                 enabled = true,
                 range = 4,
-                color = "rgba(1a1a1ab3)",
+                color = palette.shadow,
             },
             glow = {
                 enabled = true,
-                color = "rgba(b8bb26ff)",
-                color_inactive = "rgba(665c5488)",
+                color = palette.green,
+                color_inactive = palette.inactive,
                 range = 6,
             },
             blur = { enabled = false },

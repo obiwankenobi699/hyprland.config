@@ -1,7 +1,11 @@
 -----------------------------------------------------------
 -- Core globals
 -----------------------------------------------------------
-vim.g.base46_cache = vim.fn.stdpath("data") .. "/base46/"
+local theme_file = vim.fn.expand("~/.config/hypr/themes/current/nvim")
+if vim.fn.filereadable(theme_file) == 1 then
+  vim.g.desktop_theme = vim.fn.readfile(theme_file)[1]
+end
+vim.g.base46_cache = vim.fn.stdpath("data") .. "/base46/" .. (vim.g.desktop_theme or "gruvbox") .. "/"
 vim.g.mapleader = " "
 
 -----------------------------------------------------------
@@ -33,6 +37,17 @@ require("lazy").setup({
     lazy = false,
     branch = "v2.5",
     import = "nvchad.plugins",
+  },
+  {
+    "nvchad/base46",
+    lazy = false,
+    priority = 1000,
+    config = function()
+      -- Other plugins read the palette during startup.
+      if not vim.uv.fs_stat(vim.g.base46_cache .. "defaults") then
+        require("base46").compile()
+      end
+    end,
   },
   { import = "plugins" },
 }, lazy_config)
