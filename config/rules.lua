@@ -13,7 +13,6 @@ return function()
     rule({ class = "^(kitty)$" }, { opacity = "1.0 0.9" })
     rule({ class = "^(kitty)$" }, { rounding = 10 })
     rule({ class = "^(code-oss)$" }, { opacity = "1.0 1.0" })
-    rule({ class = "^(brave-browser)$" }, { opacity = "1.0 1.0" })
     rule({ class = "^(pavucontrol)$" }, { float = true, center = true })
     rule({ class = "^(blueman-manager)$" }, { float = true, center = true })
     rule({ class = "^(xdg-desktop-portal-gtk|xdg-desktop-portal-kde|org.kde.kdialog)$" }, {

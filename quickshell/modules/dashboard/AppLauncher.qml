@@ -143,7 +143,7 @@ Rectangle {
 
     function appRank(entry) {
         const name = entry.name.toLowerCase();
-        const preferred = ["zen browser", "code - oss", "dolphin", "kitty", "obsidian", "vesktop", "spotify", "figma", "neovim"];
+        const preferred = ["zen browser", "code - oss", "dolphin", "kitty", "obsidian", "spotify", "figma", "neovim"];
         for (let index = 0; index < preferred.length; index++) {
             if (name === preferred[index] || name.startsWith(preferred[index] + " "))
                 return index;
