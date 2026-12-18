@@ -97,20 +97,38 @@ Singleton {
         }, null);
     }
 
-    Component.onCompleted: {
-        scheduleUpdates(true, true, true, true, true);
-        flushPendingUpdates();
+    // Only the overview consumes this snapshot. Refresh immediately on reopen.
+    function refreshOverview() {
+        eventDebounceTimer.stop();
+        if (!GlobalStates.overviewOpen)
+            return;
+        updateWindowList();
+        updateMonitors();
+        getWorkspaces.running = true;
+    }
+
+    Component.onCompleted: refreshOverview()
+
+    Connections {
+        target: GlobalStates
+        function onOverviewOpenChanged() { root.refreshOverview(); }
     }
 
     Connections {
         target: Hyprland
+        enabled: GlobalStates.overviewOpen
 
         function onRawEvent(event) {
             const eventName = `${event?.name ?? event?.event ?? event?.type ?? ""}`;
             if (["openlayer", "closelayer", "screencast"].includes(eventName))
                 return;
 
-            if (eventName === "openwindow" || eventName === "closewindow" || eventName === "movewindow" || eventName === "movewindowv2" || eventName === "windowtitle") {
+            if (eventName === "windowtitle" || eventName === "windowtitlev2") {
+                scheduleUpdates(true, false, false, false, false);
+                return;
+            }
+
+            if (eventName === "openwindow" || eventName === "closewindow" || eventName === "movewindow" || eventName === "movewindowv2") {
                 scheduleUpdates(true, false, false, true, false);
                 return;
             }
