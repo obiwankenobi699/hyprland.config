@@ -1,8 +1,8 @@
 {
     "layer": "top",
     "position": "top",
-    "height": 30,
-    "margin-top": 6,
+    "height": 34,
+    "margin-top": 8,
     "margin-left": 16,
     "margin-right": 16,
     "modules-left": ["custom/dashboard", "hyprland/workspaces", "hyprland/submap"],
@@ -62,7 +62,8 @@
 
     "clock": {
         "tooltip-format": "<big>{:%Y %B}</big>\n<tt><small>{calendar}</small></tt>",
-        "format": "{:%I:%M %p}"
+        "format": "{:%a, %d %b  ·  %I:%M %p}",
+        "format-alt": "{:%H:%M  ·  %d/%m/%Y}"
     },
 
     "cpu": {
