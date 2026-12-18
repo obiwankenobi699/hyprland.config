@@ -1,0 +1,8 @@
+{
+  "coderabbit": {"cli": "coderabbit", "url": "https://mcp.coderabbit.ai/"},
+  "sonarqube": {"cli": "java", "command": "./sonar-mcp", "args": []},
+  "k6": {"cli": "k6", "command": "k6", "args": ["x", "mcp"]},
+  "semgrep": {"cli": "semgrep", "command": "semgrep", "args": ["mcp"]},
+  "skills": {"cli": "python3", "command": "./catalog.py", "args": []},
+  "zap": {"cli": "zaproxy"}
+}

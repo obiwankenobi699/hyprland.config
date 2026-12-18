@@ -1,0 +1,126 @@
+#!/usr/bin/python3
+"""Launch terminal agents with project-specific MCP connections."""
+import subprocess as sp
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+sys.dont_write_bytecode = True
+import tools
+
+BASE = Path(__file__).resolve().parent
+AGENTS = ("codex", "claude", "opencode", "aider")
+
+
+def selection(names, registry):
+    if not isinstance(names, list):
+        raise SystemExit("Expected a JSON list of tool names")
+    for name in names:
+        if name not in registry or name == "zap":
+            raise SystemExit(f"Unknown MCP selection: {name}. ZAP is manual. See dev-agent status")
+    return list(dict.fromkeys(names))
+
+
+def configure(agent, connections):
+    if agent == "claude":
+        return ["--mcp-config=" + json.dumps({"mcpServers": connections})]
+    if agent == "opencode":
+        config = json.loads(os.environ.get("OPENCODE_CONFIG_CONTENT") or "{}")
+        servers = config.setdefault("mcp", {})
+        for key, spec in connections.items():
+            if "url" in spec:
+                entry = {"type": "remote", "url": spec["url"]}
+            else:
+                entry = {"type": "local", "command": [spec["command"], *spec["args"]]}
+            servers[key] = dict(entry, enabled=True, timeout=90000)
+        os.environ["OPENCODE_CONFIG_CONTENT"] = json.dumps(config)
+        return []
+    flags = []
+    for key, spec in connections.items():
+        fields = [f"{k}={json.dumps(v)}" for k, v in spec.items() if k != "type"]
+        fields.append("startup_timeout_sec=90")
+        flags.extend(["-c", f"mcp_servers.{key}={{" + ",".join(fields) + "}"])
+    return flags
+
+
+def main(args):
+    if not args or args[0] in ("--help", "-h"):
+        print("dev-agent status | menu | skills | set <comma-separated tools|none>")
+        print("dev-agent <codex|claude|opencode|aider> [--tools names|none] [-- agent args]")
+        return
+    registry = tools.REGISTRY
+    action = args.pop(0)
+    if action == "menu":
+        return tools.menu()
+    if action == "skills":
+        return tools.skills()
+    if action == "idle-check":
+        return tools.idle()
+    if action == "state":
+        print(tools.state())
+        return
+    if action in ("run", "test"):
+        path = tools.state() / (action + ".json")
+        if not path.exists():
+            print(f"Save {action} as a JSON argument list at {path}")
+            return
+        cmd = json.loads(path.read_text())
+        if not isinstance(cmd, list) or not cmd or not all(isinstance(x,str) for x in cmd):
+            raise SystemExit("Expected a nonempty JSON list of arguments")
+        os.chdir(tools.root())
+        os.execvp(cmd[0], cmd)
+    if action == "set" or args[:1] == ["--tools"]:
+        if action != "set":
+            args.pop(0)
+        if not args or (action == "set" and len(args) != 1):
+            raise SystemExit("Specify comma-separated tools or none")
+        value = args.pop(0)
+        names = selection([] if value == "none" else value.split(","), registry)
+        if action == "set":
+            tools.save(tools.profile(), names)
+            action = "status"
+    else:
+        names = selection(tools.selected(), registry)
+    if action == "status":
+        print(tools.root())
+        for name, status, enabled in tools.health():
+            mode = "manual" if name == "zap" else "selected" if enabled else "off"
+            print(f"{name:12} {mode:10} {status}")
+        print("Selection applies on next launch. CodeRabbit MCP requires hosted OAuth.")
+        return
+    if action not in AGENTS:
+        raise SystemExit("Unknown agent. See dev-agent --help")
+    if args[:1] == ["--"]:
+        args.pop(0)
+    connections = {}
+    if action != "aider":
+        for name in names:
+            spec = registry[name]
+            if name == "sonarqube":
+                if tools.sonar_state() != "up":
+                    print("Skipping SonarQube: start the service in dev-agent menu", file=sys.stderr)
+                    continue
+                tools.claim()
+            if "url" in spec:
+                connection = {"type": "http", "url": spec["url"]}
+            else:
+                if not shutil.which(spec["cli"]) or (
+                        name == "sonarqube" and not os.getenv("SONARQUBE_TOKEN") and
+                        not (Path.home() / ".local/share/dev_tool/sonar.token").is_file()):
+                    print(f"Skipping {name}: check {spec['cli']} and required credentials",
+                          file=sys.stderr)
+                    continue
+                command = spec["command"]
+                if command.startswith("./"):
+                    command = str(BASE / command)
+                connection = {"command": command, "args": spec["args"]}
+            connections["dev_" + name] = connection
+    flags = configure(action, connections) if connections else []
+    os.execvp(action, [action, *flags, *args])
+
+
+try:
+    main(sys.argv[1:])
+except (OSError, ValueError, sp.SubprocessError) as error:
+    sys.exit(str(error))
