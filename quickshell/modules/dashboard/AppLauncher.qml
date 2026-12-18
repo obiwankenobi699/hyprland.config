@@ -16,9 +16,19 @@ Rectangle {
     readonly property string scripts: Quickshell.env("HOME") + "/.config/hypr/scripts/"
     property var projects: []
     property var shortcuts: []
-    readonly property int mode: modePicker.currentIndex
+    property int mode: 0
+    readonly property var modes: ["Apps", "Projects", "Actions", "Shortcuts"]
+    readonly property var preferred: ["zen browser", "kitty", "code - oss", "dolphin", "obsidian",
+        "neovim", "figma", "vesktop", "okular", "vlc media player", "spotify", "btop++", "yazi file manager"]
+    onActiveChanged: {
+        if (active) {
+            searchField.clear();
+            Qt.callLater(() => appsGrid.positionViewAtBeginning());
+        }
+    }
     readonly property var actions: [
         {name: "View diagnostics", page: "diagnostics"},
+        {name: "Agent monitor", command: ["kitty", "-e", scripts + "cc-monitor.sh"]},
         {name: "Search shortcuts", page: "shortcuts"},
         {name: "Display modes", command: [scripts + "display-mode.sh", "menu"]},
         {name: "Toggle power profile", command: [scripts + "toggle-profile.sh"]},
@@ -35,7 +45,7 @@ Rectangle {
     }
 
     function selectMode(index) {
-        modePicker.currentIndex = index;
+        mode = index;
         searchField.clear();
         focusSearch();
     }
@@ -81,11 +91,12 @@ Rectangle {
 
     Process {
         id: sessionRead
-        command: ["bash", "-c", "tmux list-sessions -F '#{session_name}' 2>/dev/null | jq -Rsc 'split(\"\\n\") | map(select(length > 0))'"]
+        command: ["tmux", "list-sessions", "-F", "#{session_name}"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try { launcher.sessions = JSON.parse(text); }
-                catch (error) { launcher.sessions = []; }
+                const names = text.split("\n").filter(name => name.length > 0);
+                if (names.join("\n") !== launcher.sessions.join("\n"))
+                    launcher.sessions = names;
             }
         }
     }
@@ -104,20 +115,23 @@ Rectangle {
 
     component WorkButton: Button {
         id: workButton
+        property bool selected: false
         Layout.fillWidth: true
         implicitHeight: 38
         focusPolicy: Qt.StrongFocus
         background: Rectangle {
             radius: 8
-            color: workButton.down || workButton.hovered ? Theme.bg3 : Theme.bg2
-            border.color: workButton.activeFocus ? Theme.focus : Theme.border
+            color: workButton.selected ? Theme.yellow : workButton.down || workButton.hovered ? Theme.bg3 : Theme.bg2
+            Behavior on color { ColorAnimation { duration: 100 } }
+            border.color: workButton.activeFocus ? Theme.fg : workButton.selected ? Theme.yellow : Theme.bg3
             border.width: workButton.activeFocus ? 2 : 1
         }
         contentItem: Text {
             text: workButton.text
-            color: Theme.fg
-            font.family: Theme.font
-            font.pixelSize: 12
+            color: workButton.selected ? Theme.bg : Theme.fg
+            font.family: Theme.ui
+            font.bold: workButton.selected
+            font.pixelSize: 15
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
@@ -143,17 +157,11 @@ Rectangle {
 
     function appRank(entry) {
         const name = entry.name.toLowerCase();
-        const preferred = ["zen browser", "code - oss", "dolphin", "kitty", "obsidian", "spotify", "figma", "neovim"];
         for (let index = 0; index < preferred.length; index++) {
-            if (name === preferred[index] || name.startsWith(preferred[index] + " "))
+            if (name === preferred[index] || (preferred[index] === "figma" && name.startsWith("figma ")))
                 return index;
         }
         return preferred.length;
-    }
-
-    function hasUsableIcon(entry) {
-        const knownMissing = ["preferences-system-network", "preferences-system", "hwloc", "network-wired"];
-        return entry.icon && !knownMissing.includes(entry.icon);
     }
 
     ScriptModel {
@@ -166,7 +174,7 @@ Rectangle {
                     if (entry.noDisplay)
                         return false;
                     if (!query)
-                        return launcher.showAll || launcher.appRank(entry) < 9;
+                        return launcher.showAll || launcher.appRank(entry) < launcher.preferred.length;
                     const haystack = [entry.name, entry.genericName, entry.comment, entry.id]
                         .join(" ").toLowerCase();
                     return haystack.includes(query);
@@ -188,51 +196,41 @@ Rectangle {
             spacing: 10
 
             Text {
-                text: "󰀻"
-                color: Theme.orange
-                font.family: Theme.font
-                font.pixelSize: 22
-            }
-            ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 1
-                Text {
-                    text: "WORKBENCH"
-                    color: Theme.fg
-                    font.family: Theme.font
-                    font.pixelSize: 15
-                    font.bold: true
-                    font.letterSpacing: 1
-                }
-                Text {
-                    text: searchField.text.trim()
-                        ? (launcher.mode ? launcher.results.length : appsModel.values.length) + " matches"
-                        : "Projects, sessions & applications"
-                    color: Theme.gray
-                    font.family: Theme.font
-                    font.pixelSize: 12
-                }
+                text: "Workbench"
+                color: Theme.fg
+                font.family: Theme.ui
+                font.pixelSize: 26
+                font.bold: true
             }
-            Text {
-                text: "CTRL K"
-                color: Theme.gray
-                font.family: Theme.font
-                font.pixelSize: 11
+            WorkButton {
+                Layout.fillWidth: false
+                implicitWidth: 90
+                text: "Agents"
+                onClicked: launcher.runTool("cc-tmux.sh")
+            }
+            WorkButton {
+                Layout.fillWidth: false
+                implicitWidth: 104
+                text: "Review diff"
+                onClicked: {
+                    Quickshell.execDetached(["bash", launcher.scripts + "cc-diffpanel.sh"]);
+                    launcher.requestClose();
+                }
             }
         }
 
-        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.bg3 }
-
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
-            WorkButton { text: "Projects"; onClicked: launcher.selectMode(1) }
-            WorkButton { text: "Agents"; onClicked: launcher.runTool("cc-monitor.sh") }
-            WorkButton {
-                text: "Review diff"
-                onClicked: {
-                    Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/scripts/cc-diffpanel.sh"]);
-                    launcher.requestClose();
+            spacing: 6
+            Repeater {
+                model: launcher.modes
+                WorkButton {
+                    required property int index
+                    required property string modelData
+                    text: modelData
+                    selected: launcher.mode === index
+                    onClicked: launcher.selectMode(index)
                 }
             }
         }
@@ -271,15 +269,15 @@ Rectangle {
             Layout.fillWidth: true
             implicitHeight: 46
             leftPadding: 42
-            rightPadding: 14
-            placeholderText: "Search " + modePicker.currentText.toLowerCase() + "…"
+            rightPadding: 78
+            placeholderText: "Search " + launcher.modes[launcher.mode].toLowerCase() + "…"
             Accessible.name: placeholderText
             color: Theme.fg
             placeholderTextColor: Theme.gray
             selectionColor: Theme.orange
             selectedTextColor: Theme.bg
-            font.family: Theme.font
-            font.pixelSize: 13
+            font.pixelSize: 16
+            font.family: Theme.ui
             focus: launcher.active
 
             onTextChanged: Qt.callLater(() => {
@@ -290,7 +288,14 @@ Rectangle {
             background: Rectangle {
                 radius: 12
                 color: Theme.bg2
-                border.width: searchField.activeFocus ? 2 : 1
+                border.width: 1
+                Text {
+                    anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                    text: "Ctrl K"
+                    color: Theme.gray
+                    font.family: Theme.font
+                    font.pixelSize: 11
+                }
                 border.color: searchField.activeFocus ? Theme.focus : Theme.bg3
                 Text {
                     anchors.left: parent.left
@@ -359,15 +364,18 @@ Rectangle {
                 anchors.fill: parent
                 clip: true
                 model: appsModel
-                cellWidth: width / Math.max(2, Math.floor(width / 130))
-                cellHeight: 112
+                readonly property int columnCount: Math.max(2, Math.floor(width / 145))
+                cellWidth: width / columnCount
+                cellHeight: !launcher.showAll && !searchField.text.trim() && count > 0
+                    ? Math.max(108, Math.min(164, Math.floor(height / Math.ceil(count / columnCount))))
+                    : 116
                 boundsBehavior: Flickable.StopAtBounds
                 keyNavigationWraps: true
                 highlightMoveDuration: 100
                 currentIndex: -1
 
                 ScrollBar.vertical: ScrollBar {
-                    policy: ScrollBar.AsNeeded
+                    policy: appsGrid.contentHeight > appsGrid.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
                     contentItem: Rectangle {
                         implicitWidth: 4
                         radius: 2
@@ -390,15 +398,15 @@ Rectangle {
                         radius: 12
                         color: appButton.down ? Theme.bg4
                             : appButton.hovered || appButton.activeFocus ? Theme.surfaceRaised
-                            : "transparent"
+                            : Theme.bg2
+                        Behavior on color { ColorAnimation { duration: 100 } }
                         border.width: appButton.activeFocus ? 2 : 0
                         border.color: Theme.focus
                     }
 
                     contentItem: ColumnLayout {
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        spacing: 7
+                        spacing: 10
+                        Item { Layout.fillHeight: true }
 
                         Item {
                             Layout.alignment: Qt.AlignHCenter
@@ -407,7 +415,8 @@ Rectangle {
 
                             Text {
                                 anchors.centerIn: parent
-                                text: "󰀻"
+                                visible: !appIcon.visible
+                                text: appButton.modelData.name.slice(0, 1).toUpperCase()
                                 color: Theme.aqua
                                 font.family: Theme.font
                                 font.pixelSize: 30
@@ -416,8 +425,8 @@ Rectangle {
                                 id: appIcon
                                 anchors.fill: parent
                                 visible: source.toString().length > 0 && status === Image.Ready
-                                source: launcher.hasUsableIcon(appButton.modelData)
-                                    ? Quickshell.iconPath(appButton.modelData.icon)
+                                source: appButton.modelData.icon
+                                    ? Quickshell.iconPath(appButton.modelData.icon, true)
                                     : ""
                                 sourceSize.width: 46
                                 sourceSize.height: 46
@@ -431,12 +440,13 @@ Rectangle {
                             horizontalAlignment: Text.AlignHCenter
                             text: appButton.modelData.name
                             color: Theme.fg
-                            font.family: Theme.font
-                            font.pixelSize: 12
+                            font.family: Theme.ui
+                            font.pixelSize: 15
                             maximumLineCount: 2
                             wrapMode: Text.Wrap
                             elide: Text.ElideRight
                         }
+                        Item { Layout.fillHeight: true }
                     }
                 }
 
@@ -467,28 +477,23 @@ Rectangle {
 
         RowLayout {
             Layout.fillWidth: true
-            ComboBox {
-                id: modePicker
-                model: ["Apps", "Projects", "Actions", "Shortcuts"]
-                Accessible.name: "Search mode"
-                onActivated: index => launcher.selectMode(index)
-                palette.button: Theme.bg2
-                palette.base: Theme.bg2
-                palette.text: Theme.fg
-                palette.buttonText: Theme.fg
-                palette.highlight: Theme.orange
+            Text {
+                Layout.fillWidth: true
+                text: searchField.text.trim() ? (launcher.mode ? launcher.results.length : appsModel.values.length) + " matches"
+                    : launcher.mode ? launcher.modes[launcher.mode] : launcher.showAll ? "All apps" : "Favorites"
+                font.family: Theme.ui
+                font.pixelSize: 14
+                color: Theme.gray
             }
             WorkButton {
-                visible: launcher.mode === 0
+                visible: launcher.mode === 0 && !searchField.text.trim()
+                Layout.fillWidth: false
+                implicitWidth: 120
                 text: launcher.showAll ? "Favorites" : "All apps"
-                onClicked: launcher.showAll = !launcher.showAll
-            }
-            Text {
-                visible: launcher.width > 460
-                text: launcher.mode === 3 ? "ESC close" : "ENTER launch · ESC close"
-                color: Theme.gray
-                font.family: Theme.font
-                font.pixelSize: 11
+                onClicked: {
+                    launcher.showAll = !launcher.showAll;
+                    Qt.callLater(() => appsGrid.positionViewAtBeginning());
+                }
             }
         }
     }
