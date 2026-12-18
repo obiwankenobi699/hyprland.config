@@ -26,5 +26,6 @@ QtObject {
     readonly property color surfaceRaised: palette.surfaceRaised || "#2d2f30"
     readonly property color border: palette.border || "#504945"
     readonly property color focus: palette.focus || "#fabd2f"
+    readonly property string ui: "Gabarito"
     readonly property string font:  "JetBrainsMono Nerd Font"
 }
