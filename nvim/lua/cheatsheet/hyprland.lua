@@ -98,4 +98,7 @@ return {
     { "Ctrl + Tab", "Compact sidebar" },
     { "Escape", "Close dashboard" },
   } },
+  { title = "Tmux", badge = "misc", items = {
+    { "Ctrl + B then Shift + Q", "End current session and all its windows (y to confirm)" },
+  } },
 }
