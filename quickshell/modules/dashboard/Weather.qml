@@ -52,7 +52,7 @@ Item {
                 Text { text: w.desc; color: Theme.gray; font.family: Theme.font; font.pixelSize: 11 }
             }
             Item { Layout.fillWidth: true }
-            Text { text: "WEATHER"; color: Theme.bg4; font.family: Theme.font; font.pixelSize: 9; font.bold: true }
+            Text { text: "WEATHER"; color: Theme.gray; font.family: Theme.font; font.pixelSize: 10; font.bold: true }
         }
     }
 }

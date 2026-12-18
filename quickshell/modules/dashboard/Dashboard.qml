@@ -31,13 +31,17 @@ Scope {
         id: win
         visible: dashScope.dashOpen
         title: "quickshell-dashboard"
-        color: "transparent"
+        color: Theme.bg
         implicitWidth: Math.min(1480, (screen ? screen.width : 1920) - 48)
         implicitHeight: Math.min(820, (screen ? screen.height : 1080) - 80)
         minimumSize: Qt.size(720, 600)
         readonly property bool compact: width < 1300
 
-        SystemClock { id: clock; precision: SystemClock.Seconds }
+        SystemClock {
+            id: clock
+            enabled: dashScope.dashOpen && dashScope.page === "home"
+            precision: SystemClock.Seconds
+        }
 
         Shortcut {
             sequence: "Escape"
@@ -93,9 +97,10 @@ Scope {
         GridLayout {
             visible: dashScope.page === "home"
             anchors.fill: parent
-            anchors.topMargin: win.compact ? 48 : 0
+            anchors.margins: 12
+            anchors.topMargin: win.compact ? 54 : 12
             columns: win.compact ? 2 : 3
-            columnSpacing: 16
+            columnSpacing: 12
             rowSpacing: 0
 
             Rectangle {
@@ -117,82 +122,85 @@ Scope {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 12
-
-                        Rectangle {
-                            implicitWidth: 52
-                            implicitHeight: 52
-                            radius: 14
-                            color: Theme.bg2
-                            border.color: Theme.orange
-                            border.width: 2
+                        Image {
+                            source: "file://" + Quickshell.env("HOME") + "/Pictures/face/wolf.jpg"
+                            sourceSize: Qt.size(96, 96)
+                            Layout.preferredWidth: 46
+                            Layout.preferredHeight: 46
+                            fillMode: Image.PreserveAspectCrop
                             clip: true
-                            Image {
-                                anchors.fill: parent
-                                anchors.margins: 2
-                                source: "file:///home/mukul/Pictures/face/wolf.jpg"
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                            }
                         }
                         ColumnLayout {
-                            Layout.fillWidth: true
                             spacing: 2
                             Text {
-                                text: "MUKUL // COMMAND CENTER"
-                                color: Theme.fg
-                                font.family: Theme.font
-                                font.pixelSize: 13
+                                readonly property int h: clock.date.getHours()
+                                text: (h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening") + ", Mukul"
+                                font.family: Theme.ui
+                                font.pixelSize: 21
                                 font.bold: true
+                                color: Theme.fg
                             }
                             Text {
-                                text: dashScope.displayMode === "bw"
-                                    ? "GHOST MODE · grayscale active"
-                                    : systemData.error || ("SYSTEM ONLINE · " + statsPanel.insight)
-                                color: dashScope.displayMode === "bw" ? Theme.orange : Theme.green
-                                font.family: Theme.font
-                                font.pixelSize: 12
-                                elide: Text.ElideRight
+                                text: dashScope.displayMode === "bw" ? "Grayscale enabled"
+                                    : systemData.error || statsPanel.insight
+                                color: systemData.error ? Theme.orange : Theme.aqua
+                                font.family: Theme.ui
+                                font.pixelSize: 14
                                 Layout.fillWidth: true
+                                elide: Text.ElideRight
                             }
                         }
                     }
 
-                    Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.bg3 }
-
-                    RowLayout {
+                    Rectangle {
                         Layout.fillWidth: true
-                        spacing: 12
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 0
-                            Text {
-                                readonly property int h: clock.date.getHours()
-                                text: (h < 12 ? "GOOD MORNING" : h < 18 ? "GOOD AFTERNOON" : "GOOD EVENING")
-                                color: Theme.orange
-                                font.family: Theme.font
-                                font.pixelSize: 12
-                                font.bold: true
-                                font.letterSpacing: 1
-                            }
-                            Text {
-                                text: Qt.formatDateTime(clock.date, "hh:mm")
-                                color: Theme.fg
-                                font.family: Theme.font
-                                font.pixelSize: 54
-                                font.bold: true
-                            }
-                            Text {
-                                text: Qt.formatDateTime(clock.date, "dddd, dd MMMM").toUpperCase()
-                                color: Theme.aqua
-                                font.family: Theme.font
-                                font.pixelSize: 12
+                        Layout.preferredHeight: Math.max(138, Math.min(244, win.height * 0.30))
+                        Layout.minimumHeight: 110
+                        color: Theme.bg2
+                        clip: true
+                        Image {
+                            anchors.fill: parent
+                            source: "file://" + Quickshell.env("HOME") + "/Pictures/wallpaper/gruvbox.jpg"
+                            sourceSize.width: 736
+                            fillMode: Image.PreserveAspectCrop
+                            verticalAlignment: Image.AlignTop
+                            asynchronous: true
+                        }
+                        Rectangle {
+                            anchors.fill: parent
+                            gradient: Gradient {
+                                GradientStop { position: 0.12; color: "transparent" }
+                                GradientStop { position: 0.65; color: "#90151311" }
+                                GradientStop { position: 1; color: "#ff151311" }
                             }
                         }
-                        Text {
-                            text: Qt.formatDateTime(clock.date, "ss")
-                            color: Theme.gray
-                            font.family: Theme.font
-                            font.pixelSize: 22
+                        Column {
+                            anchors { left: parent.left; bottom: parent.bottom; margins: 16 }
+                            spacing: 0
+                            Row {
+                                spacing: 8
+                                Text {
+                                    id: hourMinute
+                                    text: Qt.formatDateTime(clock.date, "hh:mm")
+                                    color: "#fff1cf"
+                                    font.family: Theme.ui
+                                    font.pixelSize: win.height < 700 ? 42 : 60
+                                    font.bold: true
+                                }
+                                Text {
+                                    anchors.baseline: hourMinute.baseline
+                                    text: Qt.formatDateTime(clock.date, "ss")
+                                    color: "#ffcc65"
+                                    font.family: Theme.font
+                                    font.pixelSize: 19
+                                }
+                            }
+                            Text {
+                                text: Qt.formatDateTime(clock.date, "dddd, d MMMM")
+                                color: "#f6dfb4"
+                                font.family: Theme.ui
+                                font.pixelSize: 17
+                            }
                         }
                     }
 
@@ -248,12 +256,11 @@ Scope {
                         Layout.fillWidth: true
                         Text {
                             Layout.fillWidth: true
-                            text: "CONTROL CENTER"
+                            text: "Controls"
                             color: Theme.fg
-                            font.family: Theme.font
-                            font.pixelSize: 14
+                            font.family: Theme.ui
+                            font.pixelSize: 23
                             font.bold: true
-                            font.letterSpacing: 1
                         }
                         Text {
                             text: "󰂚"
@@ -291,17 +298,17 @@ Scope {
                                 Layout.fillWidth: true
                                 spacing: 1
                                 Text {
-                                    text: "NOTIFICATIONS"
+                                    text: "Notifications"
                                     color: Theme.fg
-                                    font.family: Theme.font
-                                    font.pixelSize: 12
+                                    font.family: Theme.ui
+                                    font.pixelSize: 15
                                     font.bold: true
                                 }
                                 Text {
-                                    text: "View history and media alerts"
+                                    text: "History and media alerts"
                                     color: Theme.gray
-                                    font.family: Theme.font
-                                    font.pixelSize: 12
+                                    font.family: Theme.ui
+                                    font.pixelSize: 15
                                     Layout.fillWidth: true
                                     elide: Text.ElideRight
                                 }

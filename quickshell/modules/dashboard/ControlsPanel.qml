@@ -25,8 +25,8 @@ Item {
         focusPolicy: Qt.StrongFocus
         background: Rectangle {
             radius: 12
-            color: parent.down || parent.hovered ? Theme.bg3 : Theme.bg2
-            border.width: parent.activeFocus ? 2 : 0
+            color: toggleButton.down || toggleButton.hovered ? Theme.bg3 : Theme.bg2
+            border.width: toggleButton.activeFocus ? 2 : 0
             border.color: Theme.orange
         }
         contentItem: ColumnLayout {
@@ -41,9 +41,9 @@ Item {
             Text {
                 Layout.alignment: Qt.AlignHCenter
                 text: toggleButton.label
-                color: Theme.gray
-                font.family: Theme.font
-                font.pixelSize: 10
+                color: Theme.fg
+                font.family: Theme.ui
+                font.pixelSize: 14
             }
         }
     }
@@ -59,7 +59,7 @@ Item {
             columns: cp.width < 330 ? 2 : 3
             columnSpacing: 10
             rowSpacing: 10
-            ToggleBtn { glyph: "󰖩"; label: "Wifi";  accent: Theme.aqua;   onClicked: cp.act('[ "$(nmcli radio wifi)" = enabled ] && nmcli radio wifi off || nmcli radio wifi on') }
+            ToggleBtn { glyph: "󰖩"; label: "Wi-Fi";  accent: Theme.aqua;   onClicked: cp.act('[ "$(nmcli radio wifi)" = enabled ] && nmcli radio wifi off || nmcli radio wifi on') }
             ToggleBtn { glyph: "󰂯"; label: "Bluetooth"; accent: Theme.aqua; onClicked: cp.act('bluetoothctl show | grep -q "Powered: yes" && bluetoothctl power off || bluetoothctl power on') }
             ToggleBtn { glyph: "󰓅"; label: "Performance"; accent: Theme.orange; onClicked: cp.act("~/.config/hypr/scripts/toggle-profile.sh") }
             ToggleBtn { glyph: "󰈐"; label: "Fan";   accent: Theme.red;    onClicked: cp.act("~/.config/hypr/scripts/fan-max.sh") }
@@ -77,8 +77,10 @@ Item {
         }
         Process {
             id: volRead
-            command: ["bash", "-lc", "wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk '{print $2}'"]
-            stdout: StdioCollector { id: volCol; onStreamFinished: volRow.setExternal(parseFloat(volCol.text)) }
+            command: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]
+            stdout: StdioCollector {
+                onStreamFinished: volRow.setExternal(parseFloat(text.trim().split(/\s+/)[1]))
+            }
         }
 
         // ── Brightness slider ──
@@ -91,8 +93,10 @@ Item {
         }
         Process {
             id: brightRead
-            command: ["bash", "-lc", "brightnessctl -m | awk -F, '{print $4}' | tr -d '%'"]
-            stdout: StdioCollector { id: brightCol; onStreamFinished: brightRow.setExternal(parseFloat(brightCol.text) / 100) }
+            command: ["brightnessctl", "-m"]
+            stdout: StdioCollector {
+                onStreamFinished: brightRow.setExternal(parseFloat(text.split(",")[3]) / 100)
+            }
         }
 
         Timer {

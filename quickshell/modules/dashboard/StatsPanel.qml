@@ -35,7 +35,7 @@ Item {
             return "Heavy CPU load detected: check active applications";
         if (batt > 0 && batt <= 20)
             return "Battery is low: connect the charger soon";
-        return "System stable · CPU " + cpu + "% · RAM " + ram + "% · " + temp + "°C";
+        return "System stable";
     }
     signal requestDiagnostics()
 
@@ -44,6 +44,15 @@ Item {
         anchors.fill: parent
         spacing: 14
 
+        Item { Layout.fillHeight: true }
+        Text {
+            visible: sp.height > 180
+            text: "System"
+            font.family: Theme.ui
+            font.pixelSize: 19
+            font.bold: true
+            color: Theme.fg
+        }
         RowLayout {
             Layout.fillWidth: true
             Ring { Layout.fillWidth: true; value: Math.max(0, sp.cpu) / 100; center: sp.cpu < 0 ? "—" : sp.cpu + "%"; label: "CPU"; accent: Theme.green }
@@ -74,7 +83,7 @@ Item {
                     text: healthButton.text
                     color: Theme.orange
                     font.family: Theme.font
-                    font.pixelSize: 9
+                    font.pixelSize: 11
                     font.bold: true
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
