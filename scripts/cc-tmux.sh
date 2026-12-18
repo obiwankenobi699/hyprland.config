@@ -90,30 +90,43 @@ attach() {
     fi
 }
 
+launcher="$HOME/.config/hypr/dev_tool/dev-agent"
+agent_cmd=("$agent")
+if [ -x "$launcher" ]; then agent_cmd=("$launcher" "$agent"); fi
+
 # Restore the existing agent conversation when its three-pane window survives.
-# A restored monitor can be a plain shell; restart only that dedicated pane.
+# Only respawn exited panes. A live shell may contain work.
 window=dev
 if tmux has-session -t "$name" 2>/dev/null; then
     complete_window=""
-    while read -r candidate pane_count; do
-        case "$candidate" in
-            dev|codex|cockpit|cockpit-[0-9]*) ;;
+    while read -r candidate pane_count title; do
+        case "$title" in
+            dev|codex|cockpit|cockpit-[0-9]*|managed) ;;
             *) continue ;;
         esac
 
         [ "$pane_count" -eq 3 ] || continue
-        mapfile -t pane_ids < <(tmux list-panes -t "$name:$candidate" -F '#{pane_id}')
+        mapfile -t pane_ids < <(tmux list-panes -t "$candidate" -F '#{pane_id}')
         [ "${#pane_ids[@]}" -eq 3 ] || continue
         main_pane=${pane_ids[0]}
         monitor_pane=${pane_ids[1]}
         main_command=$(tmux display-message -p -t "$main_pane" '#{pane_current_command}')
-        [ "$main_command" = "$agent" ] || continue
-        [ "$(tmux display-message -p -t "$main_pane" '#{pane_dead}')" = 0 ] || continue
+        if [ "$(tmux display-message -p -t "$main_pane" '#{pane_dead}')" = 1 ]; then
+            [ "$title" = managed ] || continue
+            tmux respawn-pane -t "$main_pane" -c "$proj" "${agent_cmd[@]}" || exit 1
+        elif [ "$main_command" != "$agent" ]; then
+            continue
+        fi
 
         monitor_command=$(tmux display-message -p -t "$monitor_pane" '#{pane_start_command}')
         monitor_dead=$(tmux display-message -p -t "$monitor_pane" '#{pane_dead}')
-        if [ "$monitor_dead" = 1 ] || [[ "$monitor_command" != *cc-monitor.sh* ]]; then
-            tmux respawn-pane -k -t "$monitor_pane" -c "$proj" "$SCRIPTS/cc-monitor.sh $agent"
+        if [ "$monitor_dead" = 1 ]; then
+            tmux respawn-pane -t "$monitor_pane" -c "$proj" "$SCRIPTS/cc-monitor.sh $agent" || exit 1
+        elif [[ "$monitor_command" != *cc-monitor.sh* ]]; then
+            continue
+        fi
+        if [ "$(tmux display-message -p -t "${pane_ids[2]}" '#{pane_dead}')" = 1 ]; then
+            tmux respawn-pane -t "${pane_ids[2]}" -c "$proj" || exit 1
         fi
         tmux set-option -t "$name" @cockpit_project "$proj"
         tmux set-option -t "$name" @cockpit_agent "$agent"
@@ -121,30 +134,25 @@ if tmux has-session -t "$name" 2>/dev/null; then
         if [ "$agent" = claude ]; then tmux set-environment -t "$name" CLAUDE_PANE "$main_pane"; fi
         complete_window=$candidate
         break
-    done < <(tmux list-windows -t "$name" -F '#{window_name} #{window_panes}')
+    done < <(tmux list-windows -t "$name" -F '#{window_id} #{window_panes} #{?@cockpit_managed,managed,#{window_name}}')
 
     if [ -n "$complete_window" ]; then
-        tmux select-window -t "$name:$complete_window"
+        tmux select-window -t "$complete_window"
+        tmux select-pane -t "$main_pane"
         attach
         exit 0
     fi
 
-    window=cockpit
-    suffix=1
-    while tmux list-windows -t "$name" -F '#{window_name}' | grep -Fxq "$window"; do
-        window="cockpit-$suffix"
-        suffix=$((suffix + 1))
-    done
+    # Preserve old restored shells and any work in a damaged layout.
+    # Free the canonical project name for a single fresh cockpit.
+    tmux rename-session -t "=$name" "saved-$name-$(date +%s)-$$" || exit 1
 fi
 
 # ── build the cockpit ──
 # CC_COCKPIT=1 → panes' .bashrc skips fastfetch (stays in the startup path for
 # normal terminals only). -e sets it for the very first pane too.
-if tmux has-session -t "$name" 2>/dev/null; then
-    agent_pane=$(tmux new-window -d -t "$name:" -n "$window" -c "$proj" -e CC_COCKPIT=1 -P -F '#{pane_id}' "$agent")
-else
-    agent_pane=$(tmux new-session -d -s "$name" -c "$proj" -n "$window" -e CC_COCKPIT=1 -P -F '#{pane_id}' "$agent")
-fi
+agent_pane=$(tmux new-session -d -s "$name" -c "$proj" -n "$window" -e CC_COCKPIT=1 -P -F '#{pane_id}' "${agent_cmd[@]}") || exit 1
+tmux set-option -w -t "$agent_pane" @cockpit_managed 1
 tmux set-option -w -t "$name:$window" remain-on-exit on
 tmux set-option -t "$name" @cockpit_project "$proj"
 tmux set-option -t "$name" @cockpit_agent "$agent"
