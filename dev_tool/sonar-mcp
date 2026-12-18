@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ -z ${SONARQUBE_TOKEN:-} && -r "$HOME/.local/share/dev_tool/sonar.token" ]]; then
+    export SONARQUBE_TOKEN="$(<"$HOME/.local/share/dev_tool/sonar.token")"
+fi
+: "${SONARQUBE_TOKEN:?Export a native SonarQube user token}"
+export SONARQUBE_URL=http://127.0.0.1:9000
+exec /usr/lib/jvm/java-21-openjdk/bin/java -jar "$HOME/.local/share/dev_tool/sonarqube-mcp-server.jar"
