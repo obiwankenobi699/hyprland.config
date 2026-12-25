@@ -1,0 +1,8 @@
+# Require a fresh approval for repository publishing and destructive commands.
+prefix_rule(pattern = ["git", "add"], decision = "prompt")
+prefix_rule(pattern = ["git", "commit"], decision = "prompt")
+prefix_rule(pattern = ["git", "push"], decision = "prompt")
+prefix_rule(pattern = ["git", "merge"], decision = "prompt")
+prefix_rule(pattern = ["gh", "pr", "create"], decision = "prompt")
+prefix_rule(pattern = ["rm", "-rf"], decision = "prompt")
+prefix_rule(pattern = ["sudo"], decision = "prompt")

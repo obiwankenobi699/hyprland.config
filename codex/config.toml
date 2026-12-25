@@ -1,0 +1,132 @@
+model = "gpt-5.6-luna"
+model_verbosity = "low"
+tool_output_token_limit = 4000
+model_reasoning_effort = "medium"
+approvals_reviewer = "user"
+plan_mode_reasoning_effort = "medium"
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+[plugins."figma@openai-curated"]
+enabled = true
+
+[plugins."github@openai-api-curated"]
+enabled = true
+
+[plugins."figma@openai-api-curated"]
+enabled = true
+
+[plugins."figma@openai-api-curated".mcp_servers.figma.tools.use_figma]
+approval_mode = "approve"
+
+[projects."/home/mukul/.config/hypr"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Main/Projects/NAZAR_AI"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Main/Projects/obsidian-tasks"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Main/Projects/deepseek-harness"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Main/Projects/WATER-QUALITY-INDEX-PREDICTION"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Main/Projects/milliondollar"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Main/Projects/nazarai-mobole"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Downloads/babayaga"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Main/portfolio-main---Copy"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Downloads/ut"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Main/Projects/Agri-Agentic-Suite"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Main/Projects/Lil Pay"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Main/Projects/flat-hacks"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Documents/wearbids"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Documents/flathacks605"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Tools/spiderfoot"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Main/Projects/bethy"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Main/Projects/Deepmind/optax"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Documents/NAZAR-AI Docs/College/Dristi.AI-rs-paper-"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Main/Projects/spotter-ml-assessment"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Main/Projects/gbench"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Main/Obiwankenobi699"]
+trust_level = "trusted"
+
+[projects."/home/mukul/Main/Projects/deepchem"]
+trust_level = "trusted"
+
+[tui]
+theme = "gruvbox-dark"
+screen_reader_detection_done = true
+status_line = ["model-with-reasoning", "five-hour-limit", "weekly-limit", "context-remaining", "current-dir", "git-branch", "thread-name"]
+status_line_use_colors = true
+fullscreen_transcript = true
+recap_2026_seen = true
+
+[tui.model_availability_nux]
+"gpt-5.6-sol" = 4
+gpt-6-astra = 4
+"gpt-6.1-sol" = 4
+
+[mcp_servers.openaiDeveloperDocs]
+url = "https://developers.openai.com/mcp"
+
+[mcp_servers.supabase]
+url = "https://mcp.supabase.com/mcp?project_ref=zsktsvwwgzdbevihfquv"
+
+[mcp_servers.supabase.tools.apply_migration]
+approval_mode = "approve"
+
+[mcp_servers.supabase.tools.execute_sql]
+approval_mode = "approve"
+
+[mcp_servers.open-design]
+command = "/home/mukul/.local/share/mise/installs/node/24.21.0/bin/node"
+args = ["/home/mukul/Main/Projects/open-design/apps/daemon/dist/cli.js", "mcp", "--daemon-url", "http://127.0.0.1:7456"]
+
+[mcp_servers.open-design.env]
+OD_DATA_DIR = "/home/mukul/Main/Projects/open-design/.od"
+
+[notice]
+hide_rate_limit_model_nudge = true
+
+[notice.model_migrations]
+"gpt-5.5" = "gpt-5.6-sol"
+
+[apps.asdk_app_69d3e5ee6a708191baa733f7b8931995.tools."supabase.execute_sql"]
+approval_mode = "approve"
+
+[apps.connector_68df038e0ba48191908c8434991bbac2.tools."figma.use_figma"]
+approval_mode = "approve"

@@ -1,0 +1,27 @@
+{
+  "name": "Hex",
+  "base": "dark",
+  "overrides": {
+    "claude": "#b38aff",
+    "claudeShimmer": "#fa79ff",
+    "text": "#eee6ff",
+    "inverseText": "#160e22",
+    "background": "#160e22",
+    "inactive": "#aa9abc",
+    "subtle": "#59416d",
+    "suggestion": "#cbb2ee",
+    "remember": "#ff86cf",
+    "promptBorder": "#a87bff",
+    "bashBorder": "#dd76ff",
+    "permission": "#f58ad6",
+    "planMode": "#9aaaff",
+    "success": "#80e5be",
+    "warning": "#ffc57b",
+    "error": "#ff728e",
+    "selectionBg": "#52316e",
+    "userMessageBackground": "#302040",
+    "userMessageBackgroundHover": "#432a5b",
+    "messageActionsBackground": "#281934",
+    "bashMessageBackgroundColor": "#241832"
+  }
+}

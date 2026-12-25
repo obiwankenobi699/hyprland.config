@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+config_dir="$HOME/.claude-cursed"
+model_file="$config_dir/model"
+default_model="claude-cursed:qwen38"
+ollama_host="127.0.0.1:11434"
+
+usage() {
+    printf 'Usage: claude-cursed [models | model [NAME] | --model NAME [Claude args] | Claude args]\n'
+}
+
+save=false
+unset model
+case "${1:-}" in
+    -h|--help) usage; exit 0 ;;
+    model)
+        if (( $# == 1 )); then
+            if [[ -s $model_file ]]; then cat "$model_file"; else printf '%s\n' "$default_model"; fi
+            exit 0
+        fi
+        (( $# == 2 )) || { usage >&2; exit 2; }
+        model=$2
+        save=true
+        shift 2
+        ;;
+esac
+
+# Build a fresh list on launch. The two original GGUF tags reject Claude's
+# system messages, and Ollama reserves :local for routing.
+local_models=$(curl --noproxy '*' -fsS --max-time 5 "http://$ollama_host/api/tags" |
+    jq -c '[.models[] | select(.remote_model == null and .remote_host == null and .size > 0)
+        | select((.capabilities // ["tools"]) | index("tools"))
+        | .name | select(test("(:local|[-:]cloud)$"; "i") | not)
+        | select(. != "qwen-claude:latest" and . != "hf.co/ge525/Qwen3.8-9B-Distill-uncensored-heretic-Q4_K_M-GGUF:latest")]') ||
+    { echo "Cannot list local Ollama models on $ollama_host" >&2; exit 1; }
+if [[ ${1:-} == models ]]; then
+    jq -r '.[]' <<< "$local_models"
+    exit 0
+fi
+
+args=()
+while (( $# )); do
+    case "$1" in
+        --model) (( $# >= 2 )) || { usage >&2; exit 2; }; model=$2; shift ;;
+        --model=*) model=${1#*=} ;;
+        --settings|--settings=*|--setting-sources|--setting-sources=*|--fallback-model|--fallback-model=*)
+            echo "Claude Cursed manages its own Ollama routing." >&2; exit 2 ;;
+        --) args+=("$@"); break ;;
+        *) args+=("$1") ;;
+    esac
+    shift
+done
+if [[ ! -v model ]]; then
+    model=$default_model
+    if [[ -s $model_file ]]; then model=$(cat "$model_file"); fi
+fi
+if ! jq -e --arg name "$model" 'index($name) != null' <<< "$local_models" >/dev/null; then
+    echo "Choose an installed local model from claude-cursed models." >&2
+    exit 1
+fi
+if [[ ${save:-false} == true ]]; then
+    printf '%s\n' "$model" > "$model_file"
+    printf 'Default model: %s\n' "$model"
+    exit 0
+fi
+settings=$(jq -c '{availableModels: ., modelPicker: {replaceBuiltInOptions: true,
+    options: map({model: ., label: ., description: "Local Ollama"})}}' <<< "$local_models")
+
+if ! model_info=$(OLLAMA_HOST="$ollama_host" ollama show "$model" 2>/dev/null); then
+    printf 'Ollama model unavailable: %s (check ollama list and the local server)\n' "$model" >&2
+    exit 1
+fi
+context_tokens=$(printf '%s\n' "$model_info" | awk '$1 == "num_ctx" { print $2; exit }')
+context_tokens=${context_tokens:-4096}
+
+unset CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY CLAUDE_CODE_USE_MANTLE
+unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_CUSTOM_HEADERS ANTHROPIC_MODEL
+export CLAUDE_CONFIG_DIR="$config_dir" CLAUDE_CODE_MAX_CONTEXT_TOKENS="$context_tokens"
+export CLAUDE_CODE_DISABLE_1M_CONTEXT=1
+export ANTHROPIC_BASE_URL="http://$ollama_host" ANTHROPIC_AUTH_TOKEN=ollama ANTHROPIC_API_KEY=""
+export ANTHROPIC_DEFAULT_OPUS_MODEL="$model" ANTHROPIC_DEFAULT_SONNET_MODEL="$model"
+export ANTHROPIC_DEFAULT_HAIKU_MODEL="$model" ANTHROPIC_DEFAULT_FABLE_MODEL="$model"
+export CLAUDE_CODE_SUBAGENT_MODEL="$model" ANTHROPIC_SMALL_FAST_MODEL="$model"
+exec claude --setting-sources user --settings "$settings" --model "$model" "${args[@]}"

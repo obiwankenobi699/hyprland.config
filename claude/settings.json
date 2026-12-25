@@ -40,6 +40,29 @@
   },
   "outputStyle": "Gruvbox Rich",
   "effortLevel": "high",
+  "modelSettings": {
+    "hf.co/ge525/qwen3.8-9b-distill-uncensored-heretic-q4_k_m-gguf:latest": {
+      "effortLevel": "medium"
+    },
+    "qwen-claude": {
+      "effortLevel": "low"
+    }
+  },
   "tui": "fullscreen",
-  "theme": "custom:obi"
+  "theme": "custom:obi",
+  "permissions": {
+    "ask": [
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git commit)",
+      "Bash(git push *)",
+      "Bash(git push)",
+      "Bash(git merge *)",
+      "Bash(git merge)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr create)",
+      "Bash(rm -rf *)",
+      "Bash(sudo *)"
+    ]
+  }
 }
