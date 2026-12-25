@@ -4,7 +4,6 @@ import subprocess as sp
 import json
 import os
 from pathlib import Path
-import shutil
 import sys
 sys.dont_write_bytecode = True
 import tools
@@ -55,8 +54,6 @@ def main(args):
         return tools.menu()
     if action == "skills":
         return tools.skills()
-    if action == "idle-check":
-        return tools.idle()
     if action == "state":
         print(tools.state())
         return
@@ -84,9 +81,10 @@ def main(args):
         names = selection(tools.selected(), registry)
     if action == "status":
         print(tools.root())
-        for name, status, enabled in tools.health():
+        print(f"{'Tool':12} {'Next':10} {'Service/CLI':14} MCP (project)")
+        for name, status, enabled, link in tools.health():
             mode = "manual" if name == "zap" else "selected" if enabled else "off"
-            print(f"{name:12} {mode:10} {status}")
+            print(f"{name:12} {mode:10} {status:14} {link}")
         print("Selection applies on next launch. CodeRabbit MCP requires hosted OAuth.")
         return
     if action not in AGENTS:
@@ -97,24 +95,18 @@ def main(args):
     if action != "aider":
         for name in names:
             spec = registry[name]
-            if name == "sonarqube":
-                if tools.sonar_state() != "up":
-                    print("Skipping SonarQube: start the service in dev-agent menu", file=sys.stderr)
-                    continue
-                tools.claim()
             if "url" in spec:
                 connection = {"type": "http", "url": spec["url"]}
             else:
-                if not shutil.which(spec["cli"]) or (
-                        name == "sonarqube" and not os.getenv("SONARQUBE_TOKEN") and
-                        not (Path.home() / ".local/share/dev_tool/sonar.token").is_file()):
-                    print(f"Skipping {name}: check {spec['cli']} and required credentials",
-                          file=sys.stderr)
-                    continue
-                command = spec["command"]
-                if command.startswith("./"):
-                    command = str(BASE / command)
-                connection = {"command": command, "args": spec["args"]}
+                # Keep an installed but stopped service configured for client reconnect.
+                status = tools.sonar_state() if name == "sonarqube" else None
+                if status in (None, "missing"):
+                    reason = tools.blocker(name, status)
+                    if reason:
+                        print(f"Skipping {name}: {reason}", file=sys.stderr)
+                        continue
+                connection = {"command": "/usr/bin/python3",
+                              "args": ["-B", str(BASE / "relay.py"), tools.key(), name, action]}
             connections["dev_" + name] = connection
     flags = configure(action, connections) if connections else []
     os.execvp(action, [action, *flags, *args])

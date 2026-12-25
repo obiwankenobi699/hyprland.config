@@ -160,7 +160,7 @@ Scope {
                         clip: true
                         Image {
                             anchors.fill: parent
-                            source: "file://" + Quickshell.env("HOME") + "/Pictures/wallpaper/gruvbox.jpg"
+                            source: "file://" + Quickshell.env("HOME") + "/Pictures/face/ca56523f-b777-4fed-ac4a-702c489577c9.png"
                             sourceSize.width: 736
                             fillMode: Image.PreserveAspectCrop
                             verticalAlignment: Image.AlignTop

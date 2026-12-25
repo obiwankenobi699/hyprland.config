@@ -38,23 +38,27 @@ token. In Bash run `read -rsp 'Sonar token: ' SONARQUBE_TOKEN` followed by
 Unset it afterwards. For picker use, save just the token in ~/.local/share/dev_tool/sonar.token with permissions 0600.
 The Java 21 launcher uses ~/.local/share/dev_tool/sonarqube-mcp-server.jar
 from SonarSource (1.34.0.5518), updated separately from the AUR server.
-The old container and DeepChem scan script use separate data on port 19000.
+Only the native systemd unit and loopback API are used.
 
 ## Cockpit
 
-Alt+Space opens the palette. Dev tools toggles each MCP for the next agent
-launch. The star on the dashboard shows a saved choice. A running executable
-does not establish MCP connectivity. Use the agent's own MCP view to confirm
-connections. CodeRabbit CLI auth and hosted OAuth are separate.
-Use the Start/Stop actions for native SonarQube. The launcher checks its
-local API. ZAP is a manual desktop action. Quit it from its window.
+Alt+Space → Dev tools toggles project MCP choices. A star means selected for
+the next launch. Only the user starts and stops native SonarQube. Closing a
+session leaves it running. ZAP stays manual. k6 and Semgrep are on-demand
+adapters. Selecting one authorizes its launch with the client.
 
-When started here from a cockpit, SonarQube gets an ownership record under
-XDG_RUNTIME_DIR and a transient user timer. The timer checks for tracked
-sessions and Java MCP clients every 30 seconds. After five idle minutes it
-requests a stop for the same service invocation. If system policy denies it,
-stop manually. Detaching keeps the session alive. Independent starts and
-restarts are outside this lifecycle. No timer is enabled at login.
+Use `dev-agent status` or the dashboard (37+ columns) to see separate service
+and MCP states. Pending means selected without a live adapter. Blocked means
+a prerequisite is missing. Connected means a local adapter in this project
+completed MCP tool discovery and its relay is still open. This can include
+another session. Hosted CodeRabbit authentication must be checked in the client.
+The relay stores only a status word under the project state directory.
+
+If SonarQube is stopped, start it in Dev tools and reconnect the adapter in
+the client if supported. Launch a fresh client after installing a missing
+tool or changing selections. Turning a selection off affects future launches.
+Close existing clients to disconnect. The menu and agent instructions govern
+this workflow. Enforce separate OS permissions for agents with shell access.
 
 The dashboard samples visible projects every five seconds and health every
 ten. Quotas come from recent local Codex CLI/editor logs. Context approximates
@@ -72,11 +76,23 @@ Open files through the palette for Neovim diagnostics or symbols.
 
 ## Skills
 
-Use dev-agent skills or the Skills popup to preview a local skill or insert
-a reference in the agent without submitting. For a single session use
-dev-agent codex --tools skills. The stdio catalog exposes list_skills,
-search_skills (query), and get_skill (name). It reads immediate
-skills/<name>/SKILL.md directories here, then user skills under .agents,
-.codex, .claude and .config/opencode. First matching name wins. Link only
-reviewed skill directories from pinned checkouts. The catalog uses Arch
-python-yaml. No catalog service runs outside a requesting MCP client.
+Alt+Space → Skills or `dev-agent skills` searches the bundled GitHub
+catalog or previews local instructions. In tmux you can insert a reference
+without submitting it. Enable `skills` in Dev tools for the GitHub adapter.
+Use `local` for the previous filesystem adapter (requires python-yaml).
+Existing profiles that selected `skills` now select the GitHub catalog.
+
+Install the adapter privately with Node.js and npm. The catalog comes with
+the package. Review and install a newer version to update that snapshot.
+
+    npm install --prefix ~/.local/share/dev_tool/skills-mcp --ignore-scripts --save-exact @gengirish/skills-mcp@1.0.0
+    dev-agent codex --tools skills,local
+
+The [upstream server](https://github.com/gengirish/skills-mcp) provides
+search_skills, recommend_skills, get_skill, list_domains, list_repos,
+catalog_stats and install_skill. Searches run locally. Retrieving instructions
+and installing use GitHub. Review the source and license first. The relay
+requires a KDialog confirmation for each install and only allows the current
+client's default destination. Missing KDialog or a timeout denies installation.
+
+Run `/usr/bin/python3 -B dev_tool/test_mcp.py -v` from the repository root.
