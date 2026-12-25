@@ -11,7 +11,7 @@ prompts="$HOME/.claude/prompts.log"
 metrics="$HOME/.claude/metrics.json"
 
 agent=$(tmux show-options -qv @cockpit_agent 2>/dev/null)
-[ "$agent" = codex ] || agent=claude
+case "$agent" in codex|claude|claude-cursed) ;; *) agent=claude ;; esac
 
 
 # The agent pane is recorded by cc-tmux.sh as a session environment variable.
@@ -56,8 +56,13 @@ case "$choice" in
         [[ $choice == Skills ]] && action=skills
         "$dev/dev-agent" "$action" || read -rp "Enter to close " _ ;;
     "Usage details")
-        /usr/bin/python3 -B "$dev/dashboard.py" "$agent" "${COLUMNS:-60}" 30 --usage
-        [[ $agent == codex ]] && echo "Latest local quotas. Context estimates use the latest CLI thread here."
+        if [[ $agent == claude-cursed ]]; then
+            printf 'Model: %s\n' "$(claude-cursed model)"
+            OLLAMA_HOST=127.0.0.1:11434 ollama ps
+        else
+            /usr/bin/python3 -B "$dev/dashboard.py" "$agent" "${COLUMNS:-60}" 30 --usage
+            [[ $agent == codex ]] && echo "Latest local quotas. Context estimates use the latest CLI thread here."
+        fi
         read -rp "Enter to close " _ ;;
     "Search project")
         read -rp "Search text: " query
@@ -89,6 +94,7 @@ case "$choice" in
         [[ $answer == [yY] && -n $target ]] && tmux kill-session -t "$target" ;;
 
     *"Review changes"*)
+        if [[ $agent == claude-cursed ]]; then agent=codex; fi
         exec "$HOME/.config/hypr/scripts/cc-review.sh" "$agent" ;;
 
     *"Git diff"*)
@@ -124,7 +130,7 @@ case "$choice" in
         fi ;;
 
     *"Recent files"*)
-        if [ "$agent" = codex ]; then
+        if [[ $agent == codex || $agent == claude-cursed ]]; then
             f=$(git -C "$repo" status --porcelain -uall | sed 's/^...//; s/.* -> //' | "${FZF[@]}" --prompt='recent ❯ ')
             [ -n "$f" ] && f="$repo/$f"
         else

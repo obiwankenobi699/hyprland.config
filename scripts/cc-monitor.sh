@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Transient collectors keep the idle panel small, including detached sessions.
 agent=${1:-claude}
-case "$agent" in claude|codex) ;; *) exit 2 ;; esac
+case "$agent" in claude|claude-cursed|codex) ;; *) exit 2 ;; esac
 base=$(dirname "$(realpath "$0")")/../dev_tool
 shopt -s checkwinsize
 printf '\033[?25l\033[2J\033[H'
@@ -29,6 +29,10 @@ while true; do
         cols=${COLUMNS:-42}
         rows=${LINES:-32}
     fi
-    /usr/bin/python3 -B "$base/dashboard.py" "$agent" "$cols" "$rows"
-    read -rsn1 -t 5 || [[ $? -gt 128 ]] || sleep 5
+    /usr/bin/python3 -B "$base/dashboard.py" "$agent" "$cols" "$rows" --animate
+    if [[ $agent == claude* ]]; then
+        sleep .25
+        continue
+    fi
+    read -rsn1 -t 0.5 || [[ $? -gt 128 ]] || sleep 0.5
 done

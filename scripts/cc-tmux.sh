@@ -17,14 +17,14 @@ SCRIPTS="$HOME/.config/hypr/scripts"
 agent=${1:-}
 if [ -z "$agent" ]; then
     if command -v fzf >/dev/null 2>&1; then
-        agent=$(printf '%s\n' claude codex | fzf --prompt='agent ❯ ' --height=40% --reverse --border) || exit 0
+        agent=$(printf '%s\n' claude claude-cursed codex | fzf --prompt='agent ❯ ' --height=40% --reverse --border) || exit 0
     else
-        select agent in claude codex; do break; done
+        select agent in claude claude-cursed codex; do break; done
     fi
 fi
 case "$agent" in
-    claude|codex) ;;
-    *) echo "choose claude or codex"; exit 1 ;;
+    claude|claude-cursed|codex) ;;
+    *) echo "choose claude, claude-cursed or codex"; exit 1 ;;
 esac
 command -v "$agent" >/dev/null 2>&1 || { echo "$agent is not installed"; exit 1; }
 
@@ -67,6 +67,7 @@ project_label=$(basename "$proj" | tr -c 'a-zA-Z0-9_' '_')
 project_hash=$(printf '%s' "$proj" | sha256sum)
 name="${project_label}-${project_hash:0:12}"
 if [ "$agent" = codex ]; then name="codex-$name"; fi
+if [ "$agent" = claude-cursed ]; then name="claude-cursed-$name"; fi
 
 # Reuse an old basename session only when its project and running agent match.
 # Do not rename or kill existing sessions, which may have attached clients.
@@ -92,7 +93,7 @@ attach() {
 
 launcher="$HOME/.config/hypr/dev_tool/dev-agent"
 agent_cmd=("$agent")
-if [ -x "$launcher" ]; then agent_cmd=("$launcher" "$agent"); fi
+if [ "$agent" != claude-cursed ] && [ -x "$launcher" ]; then agent_cmd=("$launcher" "$agent"); fi
 
 # Restore the existing agent conversation when its three-pane window survives.
 # Only respawn exited panes. A live shell may contain work.
@@ -114,7 +115,8 @@ if tmux has-session -t "$name" 2>/dev/null; then
         if [ "$(tmux display-message -p -t "$main_pane" '#{pane_dead}')" = 1 ]; then
             [ "$title" = managed ] || continue
             tmux respawn-pane -t "$main_pane" -c "$proj" "${agent_cmd[@]}" || exit 1
-        elif [ "$main_command" != "$agent" ]; then
+        elif [ "$main_command" != "$agent" ] &&
+             { [ "$agent" != claude-cursed ] || [ "$main_command" != claude ]; }; then
             continue
         fi
 
@@ -131,7 +133,7 @@ if tmux has-session -t "$name" 2>/dev/null; then
         tmux set-option -t "$name" @cockpit_project "$proj"
         tmux set-option -t "$name" @cockpit_agent "$agent"
         tmux set-environment -t "$name" AGENT_PANE "$main_pane"
-        if [ "$agent" = claude ]; then tmux set-environment -t "$name" CLAUDE_PANE "$main_pane"; fi
+        if [[ $agent == claude* ]]; then tmux set-environment -t "$name" CLAUDE_PANE "$main_pane"; fi
         complete_window=$candidate
         break
     done < <(tmux list-windows -t "$name" -F '#{window_id} #{window_panes} #{?@cockpit_managed,managed,#{window_name}}')
@@ -164,7 +166,7 @@ tmux set-option -t "$name" @cockpit_agent "$agent"
 
 # Record the active agent pane for Mission Control prompt recall.
 tmux set-environment -t "$name" AGENT_PANE "$agent_pane"
-if [ "$agent" = claude ]; then tmux set-environment -t "$name" CLAUDE_PANE "$agent_pane"; fi
+if [[ $agent == claude* ]]; then tmux set-environment -t "$name" CLAUDE_PANE "$agent_pane"; fi
 
 # STATE dashboard (right column, ~32% wide, top ~55%)
 cockpit_pane=$(tmux split-window -h -l 32% -t "$agent_pane" -c "$proj" -P -F '#{pane_id}' "$SCRIPTS/cc-monitor.sh $agent")

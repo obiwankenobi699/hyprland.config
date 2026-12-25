@@ -11,6 +11,7 @@ import time
 import unicodedata
 
 import tools
+import buddy
 
 NOW = time.time()
 CODEX = Path(os.getenv("CODEX_HOME", tools.HOME / ".codex"))
@@ -19,6 +20,8 @@ WIDTH = max(1, int(sys.argv[2]) - 1)
 HEIGHT = int(sys.argv[3]) - 1
 AGENT = sys.argv[1]
 DIM, TEXT, GREEN, GOLD, RED, CYAN = 246, 223, 142, 214, 203, 109
+if AGENT == "claude-cursed":
+    DIM, TEXT, GREEN, GOLD, RED, CYAN = 146, 189, 121, 177, 204, 141
 
 
 def read(path):
@@ -132,6 +135,13 @@ def meter(label, left, suffix=""):
 
 
 def metrics():
+    if AGENT == "claude-cursed":
+        path = tools.HOME / ".claude-cursed/model"
+        try:
+            model = path.read_text().strip() or "claude-cursed:qwen38"
+        except OSError:
+            model = "claude-cursed:qwen38"
+        return [row(" Ollama · local model", GREEN), row(" " + model, DIM)]
     if AGENT == "claude":
         path = tools.HOME / ".claude/metrics.json"
         m = read(path)
@@ -235,24 +245,31 @@ def frame():
     project, changes = git()
     spacious = HEIGHT >= 30
     gap = [""] if spacious else []
-    lines = [row(f" {AGENT.upper()}  /  {Path.cwd().name}", GOLD), *project, *gap,
-             section("USAGE", "left   reset" if AGENT == "codex" else "Claude"), *metrics(), *gap]
-    services = CACHE / (tools.key() + ".health")
+    lines = [*buddy.render(AGENT, WIDTH, HEIGHT, int(NOW * (2 if AGENT == "codex" else 4))),
+             row(f" {AGENT.upper()}  /  {Path.cwd().name}", GOLD), *project, *gap,
+             section("LOCAL" if AGENT == "claude-cursed" else "USAGE",
+                     "Ollama" if AGENT == "claude-cursed" else
+                     "left   reset" if AGENT == "codex" else "Claude"), *metrics(), *gap]
+    services = CACHE / (tools.key() + ".health-v3")
     info = read(services)
     if NOW - info.get("time", 0) >= 10:
         info = {"time": NOW, "rows": list(tools.health())}
         cache(services, info)
-    lines.append(section("DEV TOOLS", "* selected"))
-    for name, status, enabled in info["rows"]:
+    lines.append(section("DEV TOOLS", "* next     MCP" if WIDTH >= 36 else "* next"))
+    for name, status, enabled, link in info["rows"]:
         label = {"coderabbit": "CodeRabbit", "semgrep": "Semgrep", "zap": "ZAP",
-                 "sonarqube": "SonarQube", "skills": "Skills"}.get(name, name)
+                 "sonarqube": "SonarQube", "skills": "Skills", "local": "Local"}.get(name, name)
         if WIDTH < 25:
             status = {"CLI ready": "ready", "CLI missing": "missing", "available": "ready"}.get(status, status)
         color = DIM if status in ("missing", "closed", "stopped", "CLI missing") else GREEN
         if status in ("failed", "unreachable"):
             color = RED
         marker = row(" * " if enabled else "   ", GOLD)
-        if WIDTH >= 24:
+        if WIDTH >= 36:
+            link_color = GREEN if link == "connected" else RED if link == "error" else DIM
+            lines.append(marker + row(label.ljust(WIDTH-26)) + row(f"{status:>12}", color)
+                         + row(f"{link:>10}", link_color))
+        elif WIDTH >= 24:
             lines.append(marker + row(label.ljust(WIDTH-16)) + row(f"{status:>12}", color))
         else:
             lines.append(row(f"{'*' if enabled else ' '}{label} {status}", color))
@@ -282,4 +299,12 @@ else:
     lines = lines[:max(0, HEIGHT-1)]
     lines += [""] * max(0, HEIGHT-len(lines)-1)
     lines.append(row(" Alt+Space  Actions", GOLD))
-    print("\033[H" + "\033[K\r\n".join(lines) + "\033[K\033[J", end="")
+    print("\033[H" + "\033[K\r\n".join(lines) + "\033[K\033[J", end="", flush=True)
+    if "--animate" in sys.argv and AGENT.startswith("claude") and sys.stdout.isatty():
+        size = os.get_terminal_size()
+        for _ in range(7):
+            time.sleep(.25)
+            if os.get_terminal_size() != size:
+                break
+            art = buddy.render(AGENT, WIDTH, HEIGHT, int(time.time() * 4))
+            print("\033[H" + "\033[K\r\n".join(art) + "\033[K", end="", flush=True)

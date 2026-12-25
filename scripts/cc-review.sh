@@ -13,7 +13,7 @@
 log="$HOME/.claude/activity.log"
 prompts="$HOME/.claude/prompts.log"
 agent=${1:-$(tmux show-options -qv @cockpit_agent 2>/dev/null)}
-[ "$agent" = codex ] || agent=claude
+[[ $agent == codex || $agent == claude-cursed ]] && agent=codex || agent=claude
 
 or=$'\033[38;2;254;128;25m'; gr=$'\033[38;2;184;187;38m'; aq=$'\033[38;2;131;165;152m'
 ye=$'\033[38;2;250;189;47m'; rd=$'\033[38;2;251;73;52m'; fg=$'\033[38;2;235;219;178m'

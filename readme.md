@@ -13,7 +13,7 @@ workspace controls and system diagnostics into one dashboard.
 | Launch an app | Open Wofi with **Super + R** or search apps, projects, actions and shortcuts in the **Super + D** dashboard. |
 | Organize windows | Swipe sideways with three fingers to change workspaces. Swipe up or press **Super + Tab** for the overview. Dialogs float and picture-in-picture stays pinned. |
 | Start a workspace | Pick a [workspace profile](#workbench) to open development, research, monitoring, communication or focus tools together. |
-| Resume a project | **Super + Shift + D** opens a project picker for Claude or Codex. Each agent gets its own tmux session per project. **Alt + Space** opens the session command palette. |
+| Resume a project | **Super + Shift + D** opens a project picker for Claude, claude-cursed or Codex. Each agent gets its own tmux session per project. **Alt + Space** opens the session command palette. |
 | Monitor the laptop | Waybar shows power and fan state. The dashboard combines media controls, brightness, audio, health findings and up to 24 hours of metric history. |
 | Change the desktop | **Super + Shift + T** or the OMEN key opens the Rofi theme picker. **Super + Shift + M** switches between standard and grayscale display modes. Waypaper manages wallpaper separately. |
 
@@ -79,6 +79,7 @@ under `~/.config` to this checkout. Edit the files here to keep changes in versi
 | [themes/](themes/), [Kvantum/](Kvantum/) | Shared templates, active theme link, Rofi picker and Qt styling |
 | [modes/](modes/), [shaders/](shaders/) | Display mode configuration and grayscale shader |
 | [kitty/](kitty/), [tmux/](tmux/), [nvim/](nvim/), [claude/](claude/) | Terminal, sessions, editor and Claude preferences |
+| [agents/](agents/), [codex/](codex/), [claude-cursed/](claude-cursed/) | Shared agent guidance, Codex settings and isolated local Claude Code settings |
 | [btop/](btop/), [fastfetch/](fastfetch/), [yazi/](yazi/) | Resource monitor, system summary and terminal file manager |
 | [legacy-conf-backup/](legacy-conf-backup/) | Archived configuration excluded from Lua startup |
 
@@ -134,6 +135,48 @@ to undo managed links. Restore skips paths replaced by the user. Service setup i
 See [Maintenance](#maintenance) for the battery and portal units. Choose a wallpaper in Waypaper,
 then run `bash scripts/health-check.sh` inside Hyprland.
 
+### Coding agents
+
+Codex reads `~/.codex/config.toml`, `~/.codex/AGENTS.md` and rules under
+`~/.codex/rules/`. Claude Code reads `~/.claude/settings.json` and
+`~/.claude/CLAUDE.md`. The link setup keeps those editable sources here:
+
+```bash
+bash scripts/setup-agent-config.sh --dry-run
+bash scripts/setup-agent-config.sh --install
+```
+
+The installer preserves replaced files in `~/.local/state/hypr-agent-config-backups/`.
+Both agents use [global.md](agents/global.md) for personal guidance. In this repository,
+Codex reads [AGENTS.md](AGENTS.md), and [CLAUDE.md](CLAUDE.md) imports it for Claude Code.
+Codex's sandbox and approval defaults live in [config.toml](codex/config.toml);
+the [rules file](codex/rules/guardrails.rules) requests approval for Git publishing,
+staging and destructive commands. Claude Code has matching `ask` rules in
+[settings.json](claude/settings.json). These are approval prompts, not a substitute
+for reviewing commands; Codex's existing generated approval history stays in
+`~/.codex/rules/default.rules`. Restart either agent to load changed global rules.
+
+`claude-cursed` runs the same Claude Code binary with an isolated
+`~/.claude-cursed` profile and the local Ollama API. Run
+`bash scripts/setup-claude-cursed-model.sh` once to prepare a compatible
+`claude-cursed:qwen38` alias from the already installed Qwen3.8 GGUF. The source
+model remains untouched; Ollama stores the prepared alias outside this repository.
+`claude-cursed models` lists local candidates with tool support. At launch the
+Hex profile builds its `/model` menu from this list, excluding cloud entries,
+the two incompatible source tags and the reserved `:local` tag. Default routes
+to the selected Ollama model. The launcher loads only user settings to avoid
+project routing overrides. Project settings and local approvals are skipped.
+`claude-cursed model NAME` saves a default, and `claude-cursed --model NAME`
+uses a model for one session. Start the local Ollama server before launching it.
+The `claude-cursed:qwen38` model is configured for a 32K context window;
+larger projects may need a model configured for at least 64K.
+Use `scripts/cc-tmux.sh claude-cursed /path/to/project` to open its separate
+tmux cockpit, or choose `claude-cursed` in the **Super + Shift + D** picker.
+The cockpit sidebar keeps your purple buddy visible for both Claude profiles;
+the cursed profile adds horns, drifting sparks and a flashing grin.
+[buddy.py](dev_tool/buddy.py) draws small terminal sprites based on
+[your original portrait](dev_tool/assets/purple-buddy.png). Codex keeps its terminal mark.
+
 ## Keybindings
 
 ### Workbench
@@ -141,7 +184,7 @@ then run `bash scripts/health-check.sh` inside Hyprland.
 Open the dashboard with `SUPER+D`. Use the search mode selector for Apps, Projects,
 Actions or Shortcuts. Projects scans `~/Main`, `~/Rice`, `~/PycharmProjects`,
 `~/Projects` and `~/.config` plus top-level home repositories when selected.
-Select a project, then choose Claude or Codex to start or resume its tmux session.
+Select a project, then choose Claude, claude-cursed or Codex to start or resume its tmux session.
 The original interactive picker remains on `SUPER+SHIFT+D`. Lua 5.4+ is needed for shortcut search.
 
 Actions opens diagnostics, wallpaper and display pickers, the power toggle, health checks,
