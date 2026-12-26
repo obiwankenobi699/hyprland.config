@@ -1,0 +1,29 @@
+daemonize = false
+max_history = 100
+clear_history_on_start = true
+
+synchronize_selection_with_clipboard = false
+primary_threshold_ms = 0
+
+[watcher]
+enable_clipboard = true
+enable_primary = false
+enable_secondary = false
+capture_image = true
+filter_text_min_length = 0
+sensitive_mime_types = ["x-kde-passwordManagerHint"]
+filter_image_max_size = 10485760
+filter_text_max_length = 1048576
+
+[grpc]
+enable_http = false
+enable_local_socket = true
+
+[metrics]
+enable = false
+
+[dbus]
+enable = false
+
+[desktop_notification]
+enable = false
