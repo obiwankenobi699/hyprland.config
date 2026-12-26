@@ -2,6 +2,7 @@
 """Pick a desktop palette or apply one by name."""
 import argparse
 import fcntl
+import json
 import os
 from pathlib import Path
 import re
@@ -68,7 +69,21 @@ def generate(name):
     for source in base.iterdir():
         if not source.is_file():
             continue
-        text = render(source.read_text(), name)
+        if source.name == "dashboard.json":
+            colors = PALETTES[name][-1].split()
+            dashboard = {
+                "bg": "#" + colors[0], "bg2": "#" + colors[1],
+                "bg3": "#" + colors[2], "bg4": "#" + colors[3],
+                "fg": "#" + colors[6], "gray": "#" + colors[5],
+                "green": "#" + colors[9], "orange": "#" + colors[14],
+                "aqua": "#" + colors[13], "red": "#" + colors[8],
+                "yellow": "#" + colors[10], "surface": "#" + colors[1],
+                "surfaceRaised": "#" + colors[2], "border": "#" + colors[3],
+                "focus": "#" + colors[10],
+            }
+            text = json.dumps(dashboard, indent=4) + "\n"
+        else:
+            text = render(source.read_text(), name)
         if source.name == "nvim":
             text = PALETTES[name][3] + "\n"
         elif source.name == "palette.lua":
@@ -91,7 +106,7 @@ def pick(current):
     menu = subprocess.run([
         "rofi", "-no-config", "-dmenu", "-i", "-markup-rows", "-no-custom",
         "-format", "i", "-p", "Theme", "-selected-row", str(list(PALETTES).index(current)),
-        "-theme", THEMES / "picker.rasi", "-theme-str", render((THEMES / "picker.rasi").read_text(), current),
+        "-theme", CURRENT / "rofi.rasi", "-theme-str", "window { width: 440px; } listview { lines: 5; }",
     ], input="\n".join(rows) + "\n", text=True, stdout=subprocess.PIPE)
     if menu.returncode == 0 and menu.stdout.strip().isdigit():
         return list(PALETTES)[int(menu.stdout)]
@@ -129,7 +144,7 @@ def settings(name):
     run("hyprctl", "setcursor", cursor, "24")
     for process, signal in (("xsettingsd", "HUP"), ("kitty", "USR1"), ("waybar", "USR2")):
         run("pkill", "-" + signal, "-u", str(os.getuid()), "-x", process)
-    run("swaync-client", "-rs")
+    run("timeout", "3", "swaync-client", "-rs")
     if shutil.which("tmux") and subprocess.run(["tmux", "has-session"], stderr=subprocess.DEVNULL).returncode == 0:
         run("tmux", "source-file", CURRENT / "tmux.conf")
     # Quickshell watches its source files, not the parent of the palette symlink.
