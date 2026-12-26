@@ -95,9 +95,18 @@ under `~/.config` to this checkout. Edit the files here to keep changes in versi
 
 ### Hardware assumptions
 
-Before using this rice on another machine, check the DRM device order in
-[environment.lua](config/environment.lua) and output names in [monitors.lua](config/monitors.lua).
+[environment.lua](config/environment.lua) checks the PCI vendors of card0 and card1
+at startup. With both GPUs present, Intel is first and NVIDIA remains available
+for HDMI and rendering fallback. Other layouts use Hyprland's device discovery.
+GPU selection takes effect at login. The HDMI port requires NVIDIA even when Intel renders.
+Check output names in [monitors.lua](config/monitors.lua) on other machines.
 This laptop uses `eDP-1` and `HDMI-A-1`. Its idle configuration locks without DPMS blanking.
+HDMI follows the HP Z24i's preferred mode (normally 1920×1200 in portrait).
+If NVIDIA cannot read the monitor's EDID, the driver may offer only 1024×768
+or lower. An unidentified 1024×768 output gets scale 0.8 for a 960×1280
+portrait workspace. Identified displays use scale 1.
+Reconnect the cable or adapter to retry detection. Forcing an
+unlisted mode can cause repeated display failures and high GPU usage.
 The fan helper expects two NBFC channels and skips changes when it cannot read their state.
 Power profiles require `power-profiles-daemon`.
 
