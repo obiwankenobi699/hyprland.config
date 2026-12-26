@@ -26,6 +26,7 @@ return {
     { "SUPER + CTRL + J", "Resize 40px J" },
     { "SUPER + CTRL + K", "Resize 40px K" },
     { "SUPER + CTRL + L", "Resize 40px L" },
+    { "SUPER + CTRL + V", "Toggle split" },
     { "SUPER + F", "Fullscreen" },
     { "SUPER + P", "Pseudo tiling" },
     { "SUPER + Q", "Close window" },
@@ -38,7 +39,7 @@ return {
     { "SUPER + SHIFT + V", "Swap split" },
     { "SUPER + SHIFT + grave", "Send to scratchpad" },
     { "SUPER + Space", "Float window" },
-    { "SUPER + V", "Toggle split" },
+    { "SUPER + V", "Clipboard history" },
     { "SUPER + down", "Focus down" },
     { "SUPER + grave", "Scratchpad" },
     { "SUPER + left", "Focus left" },
@@ -100,5 +101,13 @@ return {
   } },
   { title = "Tmux", badge = "misc", items = {
     { "Ctrl + B then Shift + Q", "End current session and all its windows (y to confirm)" },
+  } },
+  { title = "Clipboard picker", badge = "misc", items = {
+    { "Alt + 0–9", "Recall a register" },
+    { "Alt + S", "Save to a numbered register" },
+    { "Ctrl + Delete", "Confirm clearing history" },
+    { "Delete", "Remove selected clip" },
+    { "Enter", "Restore selected clip" },
+    { "Esc", "Close clipboard picker" },
   } },
 }
