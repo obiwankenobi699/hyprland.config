@@ -9,12 +9,12 @@ return function()
     })
 
     local function configure_hdmi()
+        -- Use the driver's timing, including the optional Z24i EDID override.
         local monitor = hl.get_monitor("HDMI-A-1")
         local fallback = monitor and monitor.description == ""
             and monitor.width == 1024 and monitor.height == 768
         hl.monitor({
             output = "HDMI-A-1",
-            -- Let the driver select a valid mode even when EDID is missing.
             mode = "preferred",
             position = "1920x0",
             scale = fallback and 0.8 or 1,
