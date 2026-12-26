@@ -1,7 +1,7 @@
-model = "gpt-5.6-luna"
+model = "gpt-6.3-astra"
 model_verbosity = "low"
 tool_output_token_limit = 4000
-model_reasoning_effort = "medium"
+model_reasoning_effort = "low"
 approvals_reviewer = "user"
 plan_mode_reasoning_effort = "medium"
 approval_policy = "on-request"
