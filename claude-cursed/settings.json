@@ -23,10 +23,11 @@
     "defaultMode": "default"
   },
   "model": "claude-cursed:qwen38",
-  "theme": "custom:hex",
   "modelSettings": {
     "claude-cursed:qwen38": {
-      "effortLevel": "low"
+      "effortLevel": "low",
+      "autoCompactWindow": 100000
     }
-  }
+  },
+  "theme": "custom:hex"
 }
