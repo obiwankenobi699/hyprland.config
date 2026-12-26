@@ -8,14 +8,25 @@ return function()
         scale = 1,
     })
 
-    hl.monitor({
-        output = "HDMI-A-1",
-        -- HP Z24i: native 1920x1200 at 60 Hz, portrait, no advertised VRR.
-        mode = "1920x1200@60",
-        position = "1920x0",
-        scale = 1,
-        transform = 1,
-    })
+    local function configure_hdmi()
+        local monitor = hl.get_monitor("HDMI-A-1")
+        local fallback = monitor and monitor.description == ""
+            and monitor.width == 1024 and monitor.height == 768
+        hl.monitor({
+            output = "HDMI-A-1",
+            -- Let the driver select a valid mode even when EDID is missing.
+            mode = "preferred",
+            position = "1920x0",
+            scale = fallback and 0.8 or 1,
+            transform = 1,
+        })
+    end
+
+    configure_hdmi()
+    hl.on("monitor.added", function()
+        -- Wait until the connector has its selected mode before checking scale.
+        hl.timer(configure_hdmi, { timeout = 500, type = "oneshot" })
+    end)
 
     -- Keep unlisted dock, projector, and replacement displays usable without
     -- overriding the tuned rules above.
