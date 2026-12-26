@@ -40,8 +40,9 @@ def render(text, name):
     if name == "gruvbox":
         return text
     colors = dict(zip(PALETTES["gruvbox"][-1].split(), PALETTES[name][-1].split(), strict=True))
-    # Additional shades used by Kitty, Kvantum and the dashboard.
+    # Additional shades used by Wofi, Kitty, Kvantum and the dashboard.
     for source, target in {
+        "201f1c": "1d2021", "302e29": "282828", "f1e4c6": "ebdbb2", "e7b453": "d3869b",
         "1c1917": "1d2021", "1a1a1a": "1d2021", "232526": "282828", "2d2f30": "3c3836",
         "928374": "a89984", "cc241d": "fb4934", "98971a": "b8bb26", "d79921": "fabd2f",
         "458588": "83a598", "b16286": "d3869b", "689d6a": "8ec07c", "d65d0e": "fe8019",
