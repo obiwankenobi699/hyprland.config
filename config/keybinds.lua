@@ -25,11 +25,12 @@ return function(home, programs)
     bind("Close window", "Q", hl.dsp.window.close())
     bind("Fullscreen", "F", hl.dsp.window.fullscreen({ action = "toggle" }))
     bind("Pseudo tiling", "P", hl.dsp.window.pseudo({ action = "toggle" }))
-    bind("Toggle split", "V", hl.dsp.layout("togglesplit"))
+    register("Toggle split", main_mod .. " + CTRL + V", hl.dsp.layout("togglesplit"))
     bind("Terminal", "Return", exec(programs.terminal))
     bind("Float window", "Space", hl.dsp.window.float({ action = "toggle" }))
     bind("Scratchpad", "grave", hl.dsp.workspace.toggle_special("scratchpad"))
     register("Swap split", main_mod .. " + SHIFT + V", hl.dsp.layout("swapsplit"))
+    bind("Clipboard history", "V", exec(home .. "/.config/hypr/scripts/clipboard.sh picker"))
     register("Send to scratchpad", main_mod .. " + SHIFT + grave", hl.dsp.window.move({
         workspace = "special:scratchpad",
         follow = false,
