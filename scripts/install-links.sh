@@ -3,7 +3,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd -P)
 config=${XDG_CONFIG_HOME:-$HOME/.config}
 backup="$config/.hypr-link-backups"
-apps=(btop fastfetch kitty Kvantum nvim quickshell swaync tmux waybar wofi yazi)
+apps=(btop fastfetch kitty Kvantum nvim quickshell rofi swaync tmux waybar wofi yazi)
 action=${1:---dry-run}
 case "$action" in
     --dry-run|--install) ;;
