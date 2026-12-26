@@ -1,6 +1,19 @@
+local function gpu_vendor(card)
+    local file = io.open("/sys/class/drm/" .. card .. "/device/vendor")
+    if not file then return nil end
+    local vendor = file:read("*l")
+    file:close()
+    return vendor
+end
+
 return function()
-    -- Intel is the primary renderer; NVIDIA remains available for per-app offload.
-    hl.env("AQ_DRM_DEVICES", "/dev/dri/card1:/dev/dri/card0")
+    -- Prefer Intel, keeping NVIDIA available for HDMI. Otherwise use autodetection.
+    local first, second = gpu_vendor("card0"), gpu_vendor("card1")
+    if first == "0x8086" and second == "0x10de" then
+        hl.env("AQ_DRM_DEVICES", "/dev/dri/card0:/dev/dri/card1")
+    elseif first == "0x10de" and second == "0x8086" then
+        hl.env("AQ_DRM_DEVICES", "/dev/dri/card1:/dev/dri/card0")
+    end
 
     hl.env("XCURSOR_THEME", require("themes.current.palette").cursor)
     hl.env("XCURSOR_SIZE", "24")
