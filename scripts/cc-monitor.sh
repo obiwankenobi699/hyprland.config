@@ -4,8 +4,10 @@ agent=${1:-claude}
 case "$agent" in claude|claude-cursed|codex) ;; *) exit 2 ;; esac
 base=$(dirname "$(realpath "$0")")/../dev_tool
 shopt -s checkwinsize
-printf '\033[?25l\033[2J\033[H'
-trap 'printf "\033[?25h\033[2J\033[H"; exit 0' HUP INT TERM
+# Keep dashboard frames out of tmux scrollback, including during pane splits.
+printf '\033[?1049h\033[?7l\033[?25l\033[2J\033[H'
+trap 'printf "\033[?25h\033[?7h\033[?1049l"' EXIT
+trap 'exit 0' HUP INT TERM
 trap 'printf "\033[2J\033[H"' WINCH
 if [[ -n ${TMUX_PANE:-} ]]; then
     # Wake on reattachment, including a switch from another tmux session.

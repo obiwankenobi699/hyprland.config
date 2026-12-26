@@ -287,6 +287,12 @@ def frame():
     return lines
 
 
+def paint(lines, clear=False):
+    # Absolute rows cannot scroll the pane if it shrinks mid-frame.
+    screen = "".join(f"\033[{i};1H{line}\033[K" for i, line in enumerate(lines, 1))
+    print(screen + ("\033[J" if clear else ""), end="", flush=True)
+
+
 try:
     lines = metrics() if "--usage" in sys.argv else frame()
 except (OSError, ValueError, TypeError, KeyError) as error:
@@ -299,7 +305,7 @@ else:
     lines = lines[:max(0, HEIGHT-1)]
     lines += [""] * max(0, HEIGHT-len(lines)-1)
     lines.append(row(" Alt+Space  Actions", GOLD))
-    print("\033[H" + "\033[K\r\n".join(lines) + "\033[K\033[J", end="", flush=True)
+    paint(lines, clear=True)
     if "--animate" in sys.argv and AGENT.startswith("claude") and sys.stdout.isatty():
         size = os.get_terminal_size()
         for _ in range(7):
@@ -307,4 +313,4 @@ else:
             if os.get_terminal_size() != size:
                 break
             art = buddy.render(AGENT, WIDTH, HEIGHT, int(time.time() * 4))
-            print("\033[H" + "\033[K\r\n".join(art) + "\033[K", end="", flush=True)
+            paint(art)
