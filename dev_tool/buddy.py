@@ -62,21 +62,30 @@ def cell(top, bottom):
     return fg + ("▀" if top else "▄") + RESET
 
 
+# Braille dots preserve the supplied knot silhouette in a text-only pane.
+CODEX_MARK = (
+    "    ⢀⣤⣶⣿⣿⣿⣶⣤⣤⣤⣤⣀",
+    "   ⣠⣿⡿⢉⣠⣴⣿⠿⠛⣋⠙⠻⢿⣷⡄",
+    " ⣴⣿⣿⣿⡇⢸⣿⢋⣤⣶⣿⠿⣿⣶⣬⣿⣿",
+    "⣸⣿⠋⢸⣿⡃⢸⣿⠿⠛⠻⢿⣶⣤⣉⠛⢿⣿⣄",
+    "⢹⣿⣆⠸⣿⣷⣾⣿   ⢰⣿⡟⢿⣷ ⢻⣿⡆",
+    " ⢹⣿⣷⣦⣉⠛⢿⣷⣶⣾⣿⣿⡇⢸⣿⢀⣼⣿⠇",
+    " ⠸⣿⣯⠙⠿⣿⡿⠟⠛⣡⣼⣿⠇⢸⣿⣿⡿⠋",
+    "  ⠙⢿⣷⣦⣤⣤⣶⣿⠿⠋⢁⣠⣿⡟⠁",
+    "    ⠈⠉⠉⠉⠛⠿⣿⣿⣿⠿⠋",
+)
+
+
 def codex_mark(width, height, frame):
-    ink = (109, 175, 190) if frame % 4 < 2 else (250, 189, 47)
-    color = f"\033[38;2;{ink[0]};{ink[1]};{ink[2]}m"
-    spark = ("✦", "·", "✧", "·")[frame % 4]
-    art = [
-        f"      {spark}  ╭────────╮  {spark}",
-        "        ╭─╯        ╰─╮",
-        "        │    >_    │",
-        "        ╰─╮        ╭─╯",
-        "          ╰────────╯",
-        "             CODEX",
-    ]
-    if height < 25:
-        art = art[1:5]
-    return [" " * max(0, (width - len(line)) // 2) + color + line + RESET for line in art]
+    if width < 20 or height < 28:
+        return ["CODEX"[:width].center(width)]
+    left = " " * ((width - 20) // 2)
+    pulse = (0, 10, 20, 30, 40, 30, 20, 10)[frame % 8]
+    lines = []
+    for y, line in enumerate(CODEX_MARK):
+        light = 190 + pulse - 12 * abs(y - 4)
+        lines.append(f"{left}\033[38;2;{light};{light+12};{light+24}m{line}{RESET}")
+    return lines
 
 
 def render(agent, width, height, frame):
