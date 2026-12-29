@@ -9,9 +9,14 @@ monitor=$(kdialog \
 
 [[ -n "$monitor" ]] || exit 0
 
+filter='Images (*.png *.jpg *.jpeg *.webp *.avif)'
+if [[ "$monitor" == HDMI-A-1 ]]; then
+    filter='Images and videos (*.png *.jpg *.jpeg *.webp *.avif *.mp4 *.webm)'
+fi
+
 wallpaper=$(kdialog \
     --getopenfilename "$HOME/Pictures/wallpaper" \
-    'Images (*.png *.jpg *.jpeg *.webp *.avif)' \
+    "$filter" \
     --title "Choose lockscreen wallpaper for $monitor")
 
 [[ -n "$wallpaper" ]] || exit 0

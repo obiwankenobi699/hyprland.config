@@ -1,0 +1,98 @@
+diff --git a/src/renderer/widgets/Background.cpp b/src/renderer/widgets/Background.cpp
+index 2d25fd4..e7520ba 100644
+--- a/src/renderer/widgets/Background.cpp
++++ b/src/renderer/widgets/Background.cpp
+@@ -78,6 +78,20 @@ void CBackground::configure(const std::unordered_map<std::string, std::any>& pro
+     if (!reloadCommand.empty() && path.empty())
+         path = runAndGetPath(reloadCommand);
+
++    if (outputPort == "HDMI-A-1" && path.ends_with("/lock-wallpaper-HDMI-A-1")) {
++        const auto file = path + ".rgb";
++        std::error_code ec;
++        if (std::filesystem::is_regular_file(file, ec)) {
++            video.open(file, std::ios::binary | std::ios::ate);
++            const std::streamoff bytes = video.tellg();
++            if (bytes > 0 && bytes <= 1800LL * FRAME_BYTES && bytes % FRAME_BYTES == 0) {
++                frameCount = bytes / FRAME_BYTES;
++                pixels.resize(FRAME_BYTES);
++                videoStart = std::chrono::steady_clock::now();
++            }
++        }
++    }
++
+     if (isScreenshot) {
+         resourceID = scResourceID; // Fallback to solid background:color when scResourceID==0
+
+@@ -99,6 +113,10 @@ void CBackground::configure(const std::unordered_map<std::string, std::any>& pro
+ }
+
+ void CBackground::reset() {
++    if (video.is_open())
++        video.close();
++    frameCount = 0;
++    lastFrame = -1;
+     if (reloadTimer) {
+         reloadTimer->cancel();
+         reloadTimer.reset();
+@@ -206,6 +224,32 @@ void CBackground::renderToFB(const CTexture& tex, CFramebuffer& fb, int passes,
+ }
+
+ bool CBackground::draw(const SRenderData& data) {
++    if (frameCount) {
++        const auto elapsed = std::chrono::steady_clock::now() - videoStart;
++        const int frame = (std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count() * 30 / 1000000) % frameCount;
++        if (frame != lastFrame) {
++            video.seekg(std::streamoff(frame) * FRAME_BYTES);
++            if (video.read(pixels.data(), FRAME_BYTES)) {
++                glActiveTexture(GL_TEXTURE0);
++                if (!videoTexture.m_bAllocated) {
++                    videoTexture.allocate();
++                    videoTexture.m_vSize = {VIDEO_W, VIDEO_H};
++                    glBindTexture(GL_TEXTURE_2D, videoTexture.m_iTexID);
++                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++                    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, VIDEO_W, VIDEO_H, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
++                }
++                glBindTexture(GL_TEXTURE_2D, videoTexture.m_iTexID);
++                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, VIDEO_W, VIDEO_H, GL_RGB, GL_UNSIGNED_BYTE, pixels.data());
++                lastFrame = frame;
++            } else
++                frameCount = 0; // Fall through to the normal static wallpaper.
++        }
++        if (frameCount) {
++            g_pRenderer->renderTexture(getScaledBoxForTextureSize(videoTexture.m_vSize, viewport), videoTexture, 1, 0);
++            return true;
++        }
++    }
+     updatePrimaryAsset();
+     updatePendingAsset();
+
+diff --git a/src/renderer/widgets/Background.hpp b/src/renderer/widgets/Background.hpp
+index 3684a69..12288e9 100644
+--- a/src/renderer/widgets/Background.hpp
++++ b/src/renderer/widgets/Background.hpp
+@@ -11,6 +11,9 @@
+ #include <unordered_map>
+ #include <any>
+ #include <filesystem>
++#include <fstream>
++#include <chrono>
++#include <vector>
+
+ struct SPreloadedAsset;
+ class COutput;
+@@ -45,6 +48,14 @@ class CBackground : public IWidget {
+   private:
+     AWP<CBackground> m_self;
+
++    // Silent RGB24 video prepared outside the locker. Never parse media containers here.
++    static constexpr int VIDEO_W = 360, VIDEO_H = 576, FRAME_BYTES = VIDEO_W * VIDEO_H * 3;
++    std::ifstream video;
++    std::vector<char> pixels;
++    CTexture videoTexture;
++    std::chrono::steady_clock::time_point videoStart;
++    int frameCount = 0, lastFrame = -1;
++
+     // if needed
+     UP<CFramebuffer>                blurredFB;
+     UP<CFramebuffer>                pendingBlurredFB;

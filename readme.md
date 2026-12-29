@@ -101,7 +101,23 @@ at startup. With both GPUs present, Intel is first and NVIDIA remains available
 for HDMI and rendering fallback. Other layouts use Hyprland's device discovery.
 GPU selection takes effect at login. The HDMI port requires NVIDIA even when Intel renders.
 Check output names in [monitors.lua](config/monitors.lua) on other machines.
-This laptop uses `eDP-1` and `HDMI-A-1`. Its idle configuration locks without DPMS blanking.
+This laptop uses `eDP-1` and `HDMI-A-1`. It locks after five idle minutes without DPMS blanking.
+
+Use `SUPER + SHIFT + W` and choose `HDMI-A-1` to select an MP4 or WebM lock wallpaper.
+FFmpeg prepares a silent 30 fps RGB24 loop, center-cropped to 360 × 576 for this
+portrait monitor (about 18 MiB/s of cache, up to 60 seconds). Select a still to
+remove the video. Stock Hyprlock displays the poster image.
+
+For motion, run `scripts/build-hyprlock-video.sh` with the Hyprlock 0.9.8 build
+dependencies, including hyprwayland-scanner, CMake and Ninja. The local renderer
+patch leaves PAM and session locking unchanged. Link `scripts/hyprlock-launch.sh`
+to `~/.local/bin/hyprlock` ahead of /usr/bin in PATH. Remove that link to revert.
+The launcher uses stock Hyprlock if the video is missing or incomplete, the
+local build is unavailable, or the system version changes. If the video locker
+exits with an error, the launcher tries stock once. A crash after the session
+has locked may still need manual recovery if Hyprland refuses a second locker.
+The laptop display accepts still images only.
+
 HDMI follows the driver's preferred mode. This laptop's optional NVIDIA override
 uses a synthetic HP Z24i profile (1920×1200 at 59.95 Hz, portrait) for the
 HDMI-to-VGA converter on 0000:01:00.0, HDMI-0. It can keep a disconnected
