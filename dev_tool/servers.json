@@ -3,6 +3,7 @@
   "sonarqube": {"cli": "java", "command": "./sonar-mcp", "args": []},
   "k6": {"cli": "k6", "command": "k6", "args": ["x", "mcp"]},
   "semgrep": {"cli": "semgrep", "command": "semgrep", "args": ["mcp"]},
+  "playwright": {"cli": "node", "command": "~/.local/share/dev_tool/playwright-mcp/node_modules/.bin/playwright-mcp", "args": ["--browser", "chrome", "--isolated"]},
   "skills": {"cli": "node", "command": "~/.local/share/dev_tool/skills-mcp/node_modules/.bin/skills-mcp", "args": []},
   "local": {"cli": "python3", "command": "./catalog.py", "args": []},
   "zap": {"cli": "zaproxy"}

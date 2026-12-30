@@ -33,6 +33,30 @@ class CockpitTests(unittest.TestCase):
     def test_local(self):
         self.check_adapter("local")
 
+    def test_playwright_install_confirmation(self):
+        for answer in ("n", "y"):
+            with patch("tools.health", return_value=[("zap", "missing", False, "manual")]), \
+                    patch("tools.shutil.which", return_value=None), \
+                    patch("tools.pick", side_effect=["Install Playwright MCP", "Done"]) as pick, \
+                    patch("builtins.input", return_value=answer), patch("tools.sp.run") as run:
+                tools.menu()
+                self.assertIn("Install Playwright MCP", pick.call_args.args[0])
+                if answer == "y":
+                    run.assert_called_once()
+                    self.assertEqual(run.call_args.args[0][:2], ["npm", "install"])
+                else:
+                    run.assert_not_called()
+
+    def test_playwright_missing(self):
+        with patch("tools.selected", return_value=["playwright"]), \
+                patch("tools.connection", return_value="pending"), \
+                patch("tools.shutil.which", side_effect=lambda path: path if path == "node" else None):
+            self.assertIn(("playwright", "missing", True, "blocked"), list(tools.health()))
+
+    @unittest.skipIf(tools.blocker("playwright"), "Install Playwright MCP in Dev tools first")
+    def test_playwright(self):
+        self.check_adapter("playwright")
+
     @unittest.skipIf(tools.blocker("skills"), "Install the skills-mcp package first")
     def test_catalog(self):
         self.check_adapter("skills")
@@ -60,7 +84,10 @@ class CockpitTests(unittest.TestCase):
                     self.assertNotRegex(status(), rf"(?m)^{name} .*connected")
                     names = {t["name"] for t in request("tools/list", {})["result"]["tools"]}
                     self.assertRegex(status(), rf"(?m)^{name} .*connected")
-                    self.assertTrue({"search_skills", "get_skill"} <= names)
+                    if name == "playwright":
+                        self.assertTrue({"browser_navigate", "browser_console_messages"} <= names)
+                    else:
+                        self.assertTrue({"search_skills", "get_skill"} <= names)
                     if name == "skills":
                         self.assertTrue({"recommend_skills", "list_domains", "install_skill",
                                          "catalog_stats", "list_repos"} <= names)

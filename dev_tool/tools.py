@@ -121,7 +121,7 @@ def health():
         status = "available" if available else "missing"
         if name == "sonarqube":
             status = sonar_state()
-        elif name == "skills" and not shutil.which(command(name)[0]):
+        elif name in ("skills", "playwright") and not shutil.which(command(name)[0]):
             status = "missing"
         elif name == "coderabbit":
             status = "CLI ready" if available else "CLI missing"
@@ -167,6 +167,8 @@ def menu():
                    for name, status, enabled, link in rows if name != "zap"]
         actions += ["Start SonarQube", "Stop SonarQube", "Open SonarQube", "Open ZAP",
                     "CodeRabbit CLI auth status", "Preview local skills", "Done"]
+        if not shutil.which(command("playwright")[0]):
+            actions.insert(-1, "Install Playwright MCP")
         zap = next(status for name, status, _, _ in rows if name == "zap")
         actions[actions.index("Open ZAP")] = "Open ZAP · " + zap
         choice = pick(actions, "MCP next launch / services")
@@ -175,6 +177,11 @@ def menu():
         if choice.startswith("["):
             name = choice[4:].split()[0]
             save(profile(), sorted(set(selected()) ^ {name}))
+        elif choice == "Install Playwright MCP":
+            package = "@playwright/mcp@0.0.88"
+            if input(f"Install {package} privately with npm? [y/N] ").lower() == "y":
+                sp.run(["npm", "install", "--prefix", HOME / ".local/share/dev_tool/playwright-mcp",
+                        "--ignore-scripts", "--save-exact", package], check=True)
         elif choice.startswith(("Start", "Stop")):
             service(choice.split()[0].lower())
             input("Enter to return ")

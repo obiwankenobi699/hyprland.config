@@ -258,6 +258,7 @@ def frame():
     lines.append(section("DEV TOOLS", "* next     MCP" if WIDTH >= 36 else "* next"))
     for name, status, enabled, link in info["rows"]:
         label = {"coderabbit": "CodeRabbit", "semgrep": "Semgrep", "zap": "ZAP",
+                 "playwright": "Playwright",
                  "sonarqube": "SonarQube", "skills": "Skills", "local": "Local"}.get(name, name)
         if WIDTH < 25:
             status = {"CLI ready": "ready", "CLI missing": "missing", "available": "ready"}.get(status, status)

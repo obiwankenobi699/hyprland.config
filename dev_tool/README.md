@@ -74,6 +74,19 @@ Use dev-agent state to locate run.json, test.json and tasks.md. Each Git
 worktree has its own directory. Commands run from the root without a shell.
 Open files through the palette for Neovim diagnostics or symbols.
 
+## Playwright
+
+In the cockpit open Alt+Space → Dev tools → Install Playwright MCP and
+confirm the npm install. This installs Microsoft's adapter under
+`~/.local/share/dev_tool/playwright-mcp`. It requires Node.js, npm and
+Google Chrome on this desktop. Select `playwright` in the same menu and
+launch a fresh Codex, Claude Code or OpenCode session for the project.
+
+Ask the agent to use `dev_playwright` to open your local app and show
+browser console errors. The first browser action opens a visible Chrome
+window with an isolated profile. Close the client to end the session.
+Your regular Chrome tabs and saved logins stay separate.
+
 ## Skills
 
 Alt+Space → Skills or `dev-agent skills` searches the bundled GitHub
