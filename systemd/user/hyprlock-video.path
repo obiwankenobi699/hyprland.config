@@ -1,0 +1,8 @@
+[Unit]
+Description=Check video Hyprlock after pacman transactions
+
+[Path]
+PathChanged=/var/lib/pacman/db.lck
+
+[Install]
+WantedBy=default.target

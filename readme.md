@@ -1,10 +1,16 @@
-# Hyprland rice
+# Hyprland Workbench
 
-A keyboard-driven Wayland desktop for an HP Victus with Intel graphics and an NVIDIA RTX 3050.
-Hyprland manages windows, Waybar keeps status visible, and Quickshell brings projects,
-workspace controls and system diagnostics into one dashboard.
+A keyboard-driven Arch Linux desktop for switching between projects, arranging windows
+and checking laptop health. **Super + D** opens the Quickshell dashboard. Pick a project
+to resume its tmux workspace, or open diagnostics to see what changed over the last day.
 
-[Features](#desktop-features) · [Architecture](#system-architecture) · [Folder structure](#folder-structure) · [Optimizations](#optimizations) · [Installation](#installation) · [Keybindings](#keybindings) · [Troubleshooting](#troubleshooting) · [Maintenance](#maintenance)
+[Install](#installation) · [Everyday tasks](#desktop-features) · [Shortcuts](#keybindings) · [Lock screen](#animated-lock-screen) · [Troubleshooting](#troubleshooting) · [Changelog](CHANGELOG.md)
+
+> **Before installing**
+> This is a personal configuration for an HP Victus with Intel graphics, an RTX 3050
+> and a portrait HDMI monitor. Review the [hardware settings](#hardware-assumptions)
+> and back up your desktop before replacing any links. The base desktop works
+> independently of the coding agents and the optional video locker.
 
 ## Desktop features
 
@@ -17,6 +23,69 @@ workspace controls and system diagnostics into one dashboard.
 | Resume a project | **Super + Shift + D** opens a project picker for Claude, claude-cursed or Codex. Each agent gets its own tmux session per project. **Alt + Space** opens the session command palette. |
 | Monitor the laptop | Waybar shows power and fan state. The dashboard combines media controls, brightness, audio, health findings and up to 24 hours of metric history. |
 | Change the desktop | **Super + Shift + T** or the OMEN key opens the Rofi theme picker. **Super + Shift + M** switches between standard and grayscale display modes. Waypaper manages wallpaper separately. |
+
+## Installation
+
+### 1. Check your system
+
+The reference machine runs Arch Linux, Hyprland 0.57.2 with Lua configuration,
+and Hyprlock 0.9.8. Run `hyprctl version` and `hyprctl monitors` in your current
+session to compare your setup. Older snapshots may use different configuration syntax.
+
+| Area | Software |
+| --- | --- |
+| Desktop | Hyprland, Waybar, Quickshell, Kitty, Dolphin, Wofi, Rofi, SwayNC |
+| Wallpaper and idle lock | awww, Waypaper, hypridle, hyprlock, KDialog |
+| Clipboard and scripts | Clipcat, wl-clipboard, curl, jq, Python 3.11+, Lua 5.4+, Git |
+| Desktop integration | NetworkManager applet, a polkit agent, Hyprland and GTK portals, [KDE Connect routing](xdg-desktop-portal/hyprland-portals.conf) |
+| Optional workflows | tmux and fzf for project sessions, hyprsunset and hyprshade for display controls, [video build tools](#animated-lock-screen) for motion |
+
+### 2. Review the checkout
+
+Use the following commands only when `~/.config/hypr` is unused. If you already
+have a desktop there, clone into a separate directory for review first. The
+installer backs up application paths. Keep your own copy of the Hyprland directory.
+
+```bash
+git clone https://github.com/obiwankenobi699/hyprland.config.git ~/.config/hypr
+cd ~/.config/hypr
+bash scripts/install-links.sh --dry-run
+```
+
+- Compare your connector names, rotation and scaling with [monitors.lua](config/monitors.lua).
+- Check default apps in [init.lua](init.lua) and startup commands in [autostart.lua](config/autostart.lua).
+- Search for personal paths with `git grep -n /home/mukul -- config themes/gruvbox`.
+  Adjust the lock wallpapers and avatar in [the template](themes/gruvbox/hyprlock.conf)
+  before switching themes. Keep the wallpaper filenames if using video.
+- Review the [installer](scripts/install-links.sh) output, especially existing editor
+  and terminal directories. Agent settings have a [separate installer](#coding-agents).
+
+### 3. Link applications and verify
+
+```bash
+bash scripts/install-links.sh --install
+bash scripts/setup-diagnostics.sh
+```
+
+The installer skips correct links and saves replaced paths in
+`~/.config/.hypr-link-backups`. Diagnostics runs as a user service. See
+[optional setup](#optional-setup) for the battery timer and portal recovery.
+
+Log into Hyprland, choose a wallpaper in Waypaper and open a terminal.
+Run these checks from `~/.config/hypr`.
+
+```bash
+hyprctl configerrors
+bash scripts/health-check.sh
+bash scripts/portal-health.sh --check
+```
+
+Check that **Super + D** opens the dashboard and **Super + R** opens Wofi.
+If anything fails, start with [troubleshooting](#troubleshooting).
+
+**Undo application links** with `bash scripts/install-links.sh --restore`.
+It skips links you replaced yourself. Disable any optional services you enabled
+separately and restore your saved Hyprland directory before your next login.
 
 ## System architecture
 
@@ -103,21 +172,6 @@ GPU selection takes effect at login. The HDMI port requires NVIDIA even when Int
 Check output names in [monitors.lua](config/monitors.lua) on other machines.
 This laptop uses `eDP-1` and `HDMI-A-1`. It locks after five idle minutes without DPMS blanking.
 
-Use `SUPER + SHIFT + W` and choose `HDMI-A-1` to select an MP4 or WebM lock wallpaper.
-FFmpeg prepares a silent 30 fps RGB24 loop, center-cropped to 360 × 576 for this
-portrait monitor (about 18 MiB/s of cache, up to 60 seconds). Select a still to
-remove the video. Stock Hyprlock displays the poster image.
-
-For motion, run `scripts/build-hyprlock-video.sh` with the Hyprlock 0.9.8 build
-dependencies, including hyprwayland-scanner, CMake and Ninja. The local renderer
-patch leaves PAM and session locking unchanged. Link `scripts/hyprlock-launch.sh`
-to `~/.local/bin/hyprlock` ahead of /usr/bin in PATH. Remove that link to revert.
-The launcher uses stock Hyprlock if the video is missing or incomplete, the
-local build is unavailable, or the system version changes. If the video locker
-exits with an error, the launcher tries stock once. A crash after the session
-has locked may still need manual recovery if Hyprland refuses a second locker.
-The laptop display accepts still images only.
-
 HDMI follows the driver's preferred mode. This laptop's optional NVIDIA override
 uses a synthetic HP Z24i profile (1920×1200 at 59.95 Hz, portrait) for the
 HDMI-to-VGA converter on 0000:01:00.0, HDMI-0. It can keep a disconnected
@@ -131,6 +185,66 @@ Reconnect the cable or adapter to retry detection. Forcing an
 unlisted mode can cause repeated display failures and high GPU usage.
 The fan helper expects two NBFC channels and skips changes when it cannot read their state.
 Power profiles require `power-profiles-daemon`.
+
+### Animated lock screen
+
+**Super + Shift + W** opens the wallpaper picker. Select **HDMI-A-1** and an MP4
+or WebM. Choose a still image to turn motion off. The laptop panel accepts stills
+only. **Super + Escape** locks immediately. **Super + L** opens the monitor picker.
+
+FFmpeg saves a poster and up to 60 seconds of silent RGB frames in
+`~/.cache/hypr/` at 360 × 576 and 30 fps. Allow about 18 MiB per second of
+video, up to 1.04 GiB. Stock Hyprlock displays the poster.
+
+#### Enable motion on Arch Linux
+
+Start with a working system Hyprlock **0.9.8**. The [build script](scripts/build-hyprlock-video.sh)
+checks the upstream commit, applies a [background renderer patch](scripts/hyprlock-video.patch)
+and tests the new executable before replacing the local copy. The patch leaves PAM
+and session locking unchanged. Review both files before running them.
+
+```bash
+cd ~/.config/hypr
+sudo pacman -S --needed base-devel git cmake ninja hyprwayland-scanner wayland-protocols ffmpeg kdialog
+scripts/build-hyprlock-video.sh
+mkdir -p ~/.local/bin
+ln -sT "$PWD/scripts/hyprlock-launch.sh" ~/.local/bin/hyprlock
+type -a hyprlock
+~/.local/lib/hyprlock-video/hyprlock --version
+```
+
+The link command preserves any existing destination. Verify that `~/.local/bin`
+precedes `/usr/bin` in your **desktop session** PATH. Sign out and back in if you
+changed it. The version check should print `Hyprlock version v0.9.8`.
+
+#### Keep motion working after updates
+
+Opt in once to check the local binary when the user manager starts and after
+pacman releases its transaction lock. The service exits immediately when the
+renderer is current. A rebuild requires network access to GitHub and runs as
+your user. No compiler runs during screen locking.
+
+```bash
+cd ~/.config/hypr
+systemctl --user link "$PWD/systemd/user/hyprlock-video.service" "$PWD/systemd/user/hyprlock-video.path"
+systemctl --user daemon-reload
+systemctl --user enable --now hyprlock-video.path hyprlock-video.service
+systemctl --user is-active hyprlock-video.path
+```
+
+Expect `active` for the watcher. The one-shot service normally becomes inactive
+after success. To retry after a failed download or a missing library, run
+`systemctl --user start hyprlock-video.service`. Inspect the last attempt with
+`journalctl --user -u hyprlock-video.service -n 30 --no-pager`.
+
+The [launcher](scripts/hyprlock-launch.sh) uses stock Hyprlock when the video or
+local binary fails validation. A new upstream version requires a patch review.
+If the custom locker exits with an error, the launcher tries stock once. A crash
+after locking may require manual recovery if the compositor refuses a second locker.
+
+**Return to stock** with `systemctl --user disable --now hyprlock-video.path hyprlock-video.service`.
+Check `readlink ~/.local/bin/hyprlock` and remove that link only if it points to
+this checkout's launcher. The system executable stays at `/usr/bin/hyprlock`.
 
 ### Theme switching
 
@@ -153,29 +267,22 @@ a register even after **Ctrl + Delete** clears history. **Delete** removes one i
 Use your application's paste shortcut after restoring a clip. Password-manager MIME markers are ignored, but
 unmarked sensitive text can still enter history.
 
-## Installation
+## Project sessions
 
-Use Hyprland 0.56 with Lua support. Install Waybar, Quickshell, awww, Waypaper,
-SwayNC, Clipcat, hypridle, hyprlock, Kitty, Dolphin, Wofi, Rofi, wl-clipboard, jq,
-curl, Python 3.11+, hyprsunset and the
-desktop portals listed above. Black and white mode also needs hyprshade. Review `init.lua`
-and `config/autostart.lua` for local application choices before login.
+Open **Super + Shift + D**, choose a project and select your agent. Closing Kitty
+leaves tmux running. Select the same project and agent to reattach.
+**Alt + Space → Dev tools** controls the shared selection across managed sessions.
+A reboot clears the selection. Each local adapter runs in its client's own directory.
 
-Clone into an unused `~/.config/hypr` and run from that directory.
+| Cockpit label | Meaning |
+| --- | --- |
+| Available / Not available | Whether the tool is installed or accessible |
+| On / Off | Connection state for this project |
+| Moving dots | A connection is in progress |
+| Failed | Check `dev-agent status` from the project directory |
 
-```bash
-git clone https://github.com/obiwankenobi699/hyprland.config.git ~/.config/hypr
-cd ~/.config/hypr
-bash scripts/install-links.sh --dry-run
-bash scripts/install-links.sh --install
-bash scripts/setup-diagnostics.sh
-```
-
-The installer skips correct links and saves existing application paths in
-`~/.config/.hypr-link-backups`. Run `bash scripts/install-links.sh --restore`
-to undo managed links. Restore skips paths replaced by the user. Service setup is separate.
-See [Maintenance](#maintenance) for the battery and portal units. Choose a wallpaper in Waypaper,
-then run `bash scripts/health-check.sh` inside Hyprland.
+Read the [Dev tools guide](dev_tool/README.md) for client restarts, hosted CodeRabbit
+login, manual ZAP control and the separate SonarQube service.
 
 ### Coding agents
 
@@ -399,6 +506,7 @@ Run repository scripts from `~/.config/hypr`.
 
 | Symptom | First checks |
 | --- | --- |
+| HDMI shows a still after an update | Run `~/.local/lib/hyprlock-video/hyprlock --version` and check the [rebuild service](#keep-motion-working-after-updates). A working system binary can hide a missing library in the local build. |
 | A shortcut does nothing | Check `hyprctl configerrors` and inspect `hyprctl binds -j` for conflicting bindings. Reload with `hyprctl reload` after editing Lua. |
 | Waybar is missing | Check `pgrep -x waybar` and validate the configuration with `jq empty waybar/config`. If Waybar is stopped, launch `waybar` from a terminal to see errors. |
 | An app uses default settings | Preview missing links with `bash scripts/install-links.sh --dry-run`. Review the proposed backups before running the installer. |
@@ -424,6 +532,14 @@ run `lua scripts/shortcuts.lua --write` to refresh this guide and the Neovim che
 Voice lock is disabled by default. When enabled, it listens continuously for two
 spoken “lock” detections within five seconds. It can lock the session but cannot unlock it.
 Disable it with `systemctl --user disable --now voice-lock.service`.
+
+### Releases
+
+See the [changelog](CHANGELOG.md) for feature milestones and the
+[release archive](https://github.com/obiwankenobi699/hyprland.config/releases)
+for snapshots. To inspect an older version without changing the live desktop,
+run `git fetch --tags` followed by `git worktree add --detach ../hypr-review TAG`,
+replacing `TAG` with a listed version. Review differences before copying settings.
 
 ### Updates and data
 

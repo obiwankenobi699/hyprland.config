@@ -1,0 +1,12 @@
+[Unit]
+Description=Rebuild video Hyprlock if its libraries or renderer changed
+ConditionPathExists=!/var/lib/pacman/db.lck
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/hypr/scripts/build-hyprlock-video.sh --if-needed
+Nice=10
+TimeoutStartSec=15min
+
+[Install]
+WantedBy=default.target
