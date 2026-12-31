@@ -1,4 +1,4 @@
-"""Cockpit service controls and project preferences."""
+"""Cockpit service controls and global MCP switches."""
 import fcntl
 import hashlib
 import functools
@@ -38,12 +38,30 @@ def state():
 
 
 def profile():
-    return BASE / "projects" / f"{key()}.local.json"
+    # The Linux user runtime directory is cleared on reboot.
+    runtime = os.getenv("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    return Path(runtime) / "cc-cockpit" / "tools.json"
 
 
 def selected():
+    try:
+        return json.loads(profile().read_text())
+    except FileNotFoundError:
+        return []
+
+
+def set_selection(names, *, toggle=None):
     path = profile()
-    return json.loads((path if path.exists() else path.with_name("default.json")).read_text())
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with path.with_suffix(".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if toggle:
+            current = selected()
+            # A second cockpit may already have changed the displayed checkbox.
+            if (toggle in current) != (toggle in names):
+                return
+            names = sorted(set(current) ^ {toggle})
+        save(path, names)
 
 
 def save(path, data):
@@ -78,7 +96,10 @@ def command(name):
 
 def blocker(name, service_status=None):
     if name == "sonarqube":
-        if (service_status or sonar_state()) != "running":
+        status = service_status or sonar_state()
+        if status == "missing":
+            return "Native SonarQube service missing"
+        if status != "running":
             return "Start native SonarQube manually in Dev tools, then reconnect"
         if not Path("/usr/lib/jvm/java-21-openjdk/bin/java").is_file() or not (
                 HOME / ".local/share/dev_tool/sonarqube-mcp-server.jar").is_file():
@@ -95,7 +116,7 @@ def connection(name, enabled):
     if name == "zap":
         return "manual"
     if name == "coderabbit":
-        return "hosted" if enabled else "off"
+        return "hosted" if enabled else "external"
     # A live relay holds an exclusive lock. Ignore stale files after crashes.
     result = "pending" if enabled else "off"
     for path in state().glob(f"{name}.*.mcp"):
@@ -106,8 +127,8 @@ def connection(name, enabled):
                 except BlockingIOError:
                     status = handle.read(16)
                     if status == "connected":
-                        return status
-                    if status:
+                        return status if enabled else "still live"
+                    if status and status != "off" and enabled:
                         result = status
         except OSError:
             continue
@@ -130,17 +151,46 @@ def health():
         elif name in ("semgrep", "k6") and available:
             status = "running" if output("pgrep", "-u", str(os.getuid()), "-x", name) else "available"
         link = connection(name, name in names)
-        if name == "sonarqube" and link != "off" and status != "running":
+        if name == "sonarqube" and link == "pending" and status != "running":
             link = "blocked"
         elif link == "pending" and blocker(name, status):
             link = "blocked"
         yield name, status, name in names, link
 
 
-def pick(items, prompt):
-    result = sp.run(["fzf", "--reverse", "--border", "--prompt", prompt + " > "],
-                    input="\n".join(items), text=True, stdout=sp.PIPE)
-    return result.stdout.rstrip("\n")
+def display_status(name, status, link):
+    availability = "Not available" if status in ("missing", "CLI missing") else "Available"
+    if link in ("blocked", "error") or status in ("failed", "unreachable", "unknown"):
+        return availability, "Failed"
+    if link in ("pending", "starting", "refresh"):
+        return availability, "..."
+    if name == "zap":
+        return availability, "On" if status == "open" else "Off"
+    return availability, "On" if link in ("connected", "still live", "hosted") else "Off"
+
+
+def format_state(state):
+    if state == "Failed":
+        return "\033[38;2;251;73;52mFailed\033[0m"  # Gruvbox bright red
+    return state
+
+
+def pick(items, prompt, refresh=None):
+    cmd = ["fzf", "--reverse", "--border", "--prompt", prompt + " > "]
+    if refresh:
+        cmd.append("--ansi")
+    with sp.Popen(cmd, stdin=sp.PIPE, stdout=sp.PIPE, text=True) as picker:
+        data = "\n".join(items)
+        while True:
+            try:
+                choice, _ = picker.communicate(data, timeout=1 if refresh else None)
+                return choice.rstrip("\n")
+            except sp.TimeoutExpired:
+                data = None
+                if refresh():
+                    picker.terminate()
+                    picker.communicate()
+                    return None
 
 
 def service(action):
@@ -163,20 +213,48 @@ def service(action):
 def menu():
     while True:
         rows = list(health())
-        actions = [f"{'[x]' if enabled else '[ ]'} {name:<12} {status:<12} MCP {link}"
-                   for name, status, enabled, link in rows if name != "zap"]
+        actions = []
+        for name, status, enabled, link in rows:
+            availability, state = display_status(name, status, link)
+            details = f"{availability:<13}  {format_state(state)}"
+            if name == "zap":
+                zap = details
+            else:
+                actions.append(f"{'[x]' if enabled else '[ ]'} {name:<12} {details}")
         actions += ["Start SonarQube", "Stop SonarQube", "Open SonarQube", "Open ZAP",
-                    "CodeRabbit CLI auth status", "Preview local skills", "Done"]
+                    "CodeRabbit CLI auth status", "Preview local skills", "All MCP off", "Done"]
         if not shutil.which(command("playwright")[0]):
             actions.insert(-1, "Install Playwright MCP")
-        zap = next(status for name, status, _, _ in rows if name == "zap")
         actions[actions.index("Open ZAP")] = "Open ZAP · " + zap
-        choice = pick(actions, "MCP next launch / services")
+        pane = os.getenv("AGENT_PANE", "")
+        agent = output("tmux", "show-options", "-qv", "-t", pane, "@cockpit_agent") if pane else ""
+        if agent in ("codex", "claude"):
+            actions.insert(-1, "Restart this agent")
+        switches = {name for name, _, checked, _ in rows if checked}
+        choice = pick(actions, "Global MCP · Enter toggles · CodeRabbit needs restart",
+                      refresh=lambda: list(health()) != rows)
+        if choice is None:
+            continue
         if choice in ("", "Done"):
             return
         if choice.startswith("["):
             name = choice[4:].split()[0]
-            save(profile(), sorted(set(selected()) ^ {name}))
+            if choice.startswith("[ ]") and name != "coderabbit":
+                reason = blocker(name)
+                if reason:
+                    input(f"{name}: {reason}. Enter to return ")
+                    continue
+            set_selection(switches, toggle=name)
+        elif choice == "All MCP off":
+            set_selection([])
+        elif choice == "Restart this agent":
+            if output("tmux", "display-message", "-p", "-t", pane, "#{pane_current_command}") != agent:
+                input("Agent pane changed. Enter to refresh ")
+                continue
+            if input(f"End current {agent} work and launch a fresh agent? [y/N] ").lower() == "y":
+                sp.run(["tmux", "respawn-pane", "-k", "-t", pane, "-c", str(root()),
+                        str(BASE / "dev-agent"), agent], check=True)
+                return
         elif choice == "Install Playwright MCP":
             package = "@playwright/mcp@0.0.88"
             if input(f"Install {package} privately with npm? [y/N] ").lower() == "y":

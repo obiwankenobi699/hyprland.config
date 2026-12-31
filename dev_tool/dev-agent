@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Launch terminal agents with project-specific MCP connections."""
+"""Launch terminal agents with global MCP switches."""
 import subprocess as sp
 import json
 import os
@@ -38,6 +38,8 @@ def configure(agent, connections):
     flags = []
     for key, spec in connections.items():
         fields = [f"{k}={json.dumps(v)}" for k, v in spec.items() if k != "type"]
+        if "command" in spec:
+            fields.append('env_vars=["XDG_RUNTIME_DIR","XDG_STATE_HOME"]')
         fields.append("startup_timeout_sec=90")
         flags.extend(["-c", f"mcp_servers.{key}={{" + ",".join(fields) + "}"])
     return flags
@@ -47,6 +49,7 @@ def main(args):
     if not args or args[0] in ("--help", "-h"):
         print("dev-agent status | menu | skills | set <comma-separated tools|none>")
         print("dev-agent <codex|claude|opencode|aider> [--tools names|none] [-- agent args]")
+        print("Both set and --tools replace global switches for all managed agents.")
         return
     registry = tools.REGISTRY
     action = args.pop(0)
@@ -67,25 +70,25 @@ def main(args):
             raise SystemExit("Expected a nonempty JSON list of arguments")
         os.chdir(tools.root())
         os.execvp(cmd[0], cmd)
-    if action == "set" or args[:1] == ["--tools"]:
+    if action == "set" or (action in AGENTS and args[:1] == ["--tools"]):
         if action != "set":
             args.pop(0)
         if not args or (action == "set" and len(args) != 1):
             raise SystemExit("Specify comma-separated tools or none")
         value = args.pop(0)
         names = selection([] if value == "none" else value.split(","), registry)
+        tools.set_selection(names)
         if action == "set":
-            tools.save(tools.profile(), names)
             action = "status"
     else:
         names = selection(tools.selected(), registry)
     if action == "status":
         print(tools.root())
-        print(f"{'Tool':12} {'Next':10} {'Service/CLI':14} MCP (project)")
+        print(f"{'Tool':12} {'Global':10} {'Service/CLI':14} MCP (project)")
         for name, status, enabled, link in tools.health():
             mode = "manual" if name == "zap" else "selected" if enabled else "off"
             print(f"{name:12} {mode:10} {status:14} {link}")
-        print("Selection applies on next launch. CodeRabbit MCP requires hosted OAuth.")
+        print("Local switches apply live to managed agents. Hosted CodeRabbit requires restart and OAuth.")
         return
     if action not in AGENTS:
         raise SystemExit("Unknown agent. See dev-agent --help")
@@ -93,18 +96,15 @@ def main(args):
         args.pop(0)
     connections = {}
     if action != "aider":
-        for name in names:
-            spec = registry[name]
+        for name, spec in registry.items():
+            if name == "zap":
+                continue
             if "url" in spec:
+                if name not in names:
+                    continue
                 connection = {"type": "http", "url": spec["url"]}
             else:
-                # Keep an installed but stopped service configured for client reconnect.
-                status = tools.sonar_state() if name == "sonarqube" else None
-                if status in (None, "missing"):
-                    reason = tools.blocker(name, status)
-                    if reason:
-                        print(f"Skipping {name}: {reason}", file=sys.stderr)
-                        continue
+                # Keep the control channel open even when its adapter is off.
                 connection = {"command": "/usr/bin/python3",
                               "args": ["-B", str(BASE / "relay.py"), tools.key(), name, action]}
             connections["dev_" + name] = connection

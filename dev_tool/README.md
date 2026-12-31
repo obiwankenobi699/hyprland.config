@@ -14,12 +14,13 @@ From the project directory:
     dev-agent aider
     dev-agent set none
 
-Selections replace the previous list. Git worktrees use their canonical root,
-other directories use the current directory. Private profiles are keyed by
-the path's SHA-256 under projects/. Fresh Claude and Codex sessions from
-Super+Shift+D use the same settings. Reattaching preserves a live session.
-Use -- before agent arguments. Aider uses CLI tools only. Existing agent
-settings still apply. Only the extra connections here default to off.
+Both `set` and `--tools` replace the global selection across all managed
+projects for this Linux user. Selections live in
+`$XDG_RUNTIME_DIR/cc-cockpit/tools.json` (normally under `/run/user/$UID`).
+They survive closing Kitty, reattaching tmux and suspend. A reboot or removal
+of the user runtime directory clears them. Old project profiles are ignored.
+Tasks and run commands remain project-specific. Use -- before agent arguments.
+Aider uses CLI tools only. Independently configured MCP servers are unaffected.
 
 Install with `yay -S --needed coderabbit sonarqube-bin k6-bin semgrep-bin zaproxy`.
 Use `yay -Syu` for updates. An earlier ~/.local/bin/coderabbit may take
@@ -42,26 +43,42 @@ Only the native systemd unit and loopback API are used.
 
 ## Cockpit
 
-Alt+Space → Dev tools toggles project MCP choices. A star means selected for
-the next launch. Only the user starts and stops native SonarQube. Closing a
-session leaves it running. ZAP stays manual. k6 and Semgrep are on-demand
-adapters. Selecting one authorizes its launch with the client.
+Alt+Space → Dev tools toggles global MCP switches. A checked box means
+enabled for every managed agent, including detached sessions in other projects.
+Only enable tools you want available in all those workspaces. All MCP off
+clears the switches. Missing tools need installation before enabling them.
 
-Use `dev-agent status` or the dashboard (37+ columns) to see separate service
-and MCP states. Pending means selected without a live adapter. Blocked means
-a prerequisite is missing. Connected means a local adapter in this project
-completed MCP tool discovery and its relay is still open. This can include
-another session. Hosted CodeRabbit authentication must be checked in the client.
-The relay stores only a status word under the project state directory.
+Launch through dev-agent or Super+Shift+D. Restart each pre-update client once
+to load the live controls. The confirmed Restart this agent menu action ends
+the current conversation process and launches a fresh agent in the same pane.
+It leaves the other panes intact. Finish any work in progress first.
 
-If SonarQube is stopped, start it in Dev tools and reconnect the adapter in
-the client if supported. Launch a fresh client after installing a missing
-tool or changing selections. Turning a selection off affects future launches.
-Close existing clients to disconnect. The menu and agent instructions govern
-this workflow. Enforce separate OS permissions for agents with shell access.
+Each client keeps a separate stdio relay for each local adapter. An idle relay
+advertises an empty tool list. Enabling a switch starts the adapter for each
+client with its own working directory and browser state. Disabling it stops
+those adapters, interrupts pending calls and rejects cached calls. Relays
+check switches every half second and notify clients when the tool list changes.
+Closing a client releases its own adapters. A client that caches an old list
+may need a reconnect or a confirmed restart.
 
-The dashboard samples visible projects every five seconds and health every
-ten. Quotas come from recent local Codex CLI/editor logs. Context approximates
+CodeRabbit uses client-managed hosted OAuth. Restart each client after changing
+its switch in either direction. The cockpit cannot verify hosted login or
+disconnect a running hosted connection. Native SonarQube is a shared service.
+Start it manually before enabling its MCP adapter and stop it separately when
+finished. ZAP is manual.
+
+The menu checkboxes show global choices. Available and Not available describe
+installation. On and Off describe the project connection. Dots show a pending
+connection. A red Failed means setup or connection needs attention.
+If an unchecked tool remains On, restart any pre-update clients. CodeRabbit
+shows CLI availability and the configured switch because hosted OAuth status
+is private to the client. ZAP shows whether the desktop app is open.
+
+Use `dev-agent status` for separate switch, installation and connection details.
+An open picker refreshes when switches or connection states change. The
+dashboard reads switches on each frame.
+
+Quotas come from recent local Codex CLI/editor logs. Context approximates
 the latest project CLI thread. It may differ from the active thread. Usage
 details estimates today's recorded tokens including cached input, across
 local interactive threads. Forks, incomplete histories and account switches
@@ -79,8 +96,7 @@ Open files through the palette for Neovim diagnostics or symbols.
 In the cockpit open Alt+Space → Dev tools → Install Playwright MCP and
 confirm the npm install. This installs Microsoft's adapter under
 `~/.local/share/dev_tool/playwright-mcp`. It requires Node.js, npm and
-Google Chrome on this desktop. Select `playwright` in the same menu and
-launch a fresh Codex, Claude Code or OpenCode session for the project.
+Google Chrome on this desktop. Select `playwright` in the same menu.
 
 Ask the agent to use `dev_playwright` to open your local app and show
 browser console errors. The first browser action opens a visible Chrome
@@ -93,7 +109,6 @@ Alt+Space → Skills or `dev-agent skills` searches the bundled GitHub
 catalog or previews local instructions. In tmux you can insert a reference
 without submitting it. Enable `skills` in Dev tools for the GitHub adapter.
 Use `local` for the previous filesystem adapter (requires python-yaml).
-Existing profiles that selected `skills` now select the GitHub catalog.
 
 Install the adapter privately with Node.js and npm. The catalog comes with
 the package. Review and install a newer version to update that snapshot.

@@ -1,4 +1,5 @@
 """Run with /usr/bin/python3 -B dev_tool/test_mcp.py."""
+from contextlib import ExitStack
 import json
 import os
 import select
@@ -25,10 +26,67 @@ class CockpitTests(unittest.TestCase):
             self.assertEqual(params["arguments"]["ide"], "codex")
 
     def test_stopped_sonar(self):
-        with patch("tools.sonar_state", return_value="stopped"), patch("relay.sp.Popen") as start:
-            with self.assertRaisesRegex(SystemExit, "manually"):
-                relay.main("0" * 64, "sonarqube", "codex")
-            start.assert_not_called()
+        with patch("tools.sonar_state", return_value="stopped"):
+            self.assertIn("manually", tools.blocker("sonarqube"))
+
+    def test_display_status(self):
+        for link, label in (("off", "Off"), ("connected", "On"), ("still live", "On"),
+                            ("pending", "..."), ("starting", "..."), ("refresh", "..."),
+                            ("blocked", "Failed"), ("error", "Failed")):
+            self.assertEqual(tools.display_status("local", "available", link), ("Available", label))
+        self.assertEqual(tools.display_status("k6", "missing", "off"), ("Not available", "Off"))
+        self.assertEqual(tools.display_status("coderabbit", "CLI ready", "external"), ("Available", "Off"))
+        self.assertEqual(tools.display_status("zap", "open", "manual"), ("Available", "On"))
+        self.assertIn("38;2;251;73;52mFailed", tools.format_state("Failed"))
+
+    def test_concurrent_pickers(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, XDG_RUNTIME_DIR=directory):
+            tools.set_selection([], toggle="local")
+            tools.set_selection([], toggle="local")
+            tools.set_selection([], toggle="skills")
+            self.assertEqual(tools.selected(), ["local", "skills"])
+            tools.set_selection(["local"], toggle="local")
+            self.assertEqual(tools.selected(), ["skills"])
+            tools.set_selection([])
+            self.assertEqual(tools.selected(), [])
+
+    def test_live_global_switch(self):
+        with ExitStack() as stack:
+            directory = stack.enter_context(tempfile.TemporaryDirectory())
+            stack.enter_context(patch.dict(os.environ, XDG_STATE_HOME=directory, XDG_RUNTIME_DIR=directory))
+            self.assertEqual(tools.selected(), [])
+            clients = []
+
+            def read(client):
+                self.assertTrue(select.select([client.stdout], [], [], 5)[0])
+                return json.loads(client.stdout.readline())
+
+            def request(client, method, ident=1):
+                msg = dict(jsonrpc="2.0", method=method, params={"protocolVersion": "2025-03-26"})
+                if ident:
+                    msg["id"] = ident
+                print(json.dumps(msg), file=client.stdin, flush=True)
+                if ident:
+                    return read(client)
+
+            for index, agent in enumerate(("codex", "claude")):
+                cmd = ["/usr/bin/python3", "-B", str(tools.BASE / "relay.py"), str(index)*64, "local", agent]
+                client = stack.enter_context(sp.Popen(cmd, stdin=sp.PIPE, stdout=sp.PIPE, text=True))
+                clients.append(client)
+                result = request(client, "initialize")["result"]
+                self.assertTrue(result["capabilities"]["tools"]["listChanged"])
+                request(client, "notifications/initialized", None)
+                self.assertEqual(request(client, "tools/list")["result"]["tools"], [])
+
+            for enabled in (True, False, True):
+                tools.set_selection(tools.selected(), toggle="local")
+                for client in clients:
+                    self.assertEqual(read(client)["method"], "notifications/tools/list_changed")
+                    self.assertEqual(bool(request(client, "tools/list")["result"]["tools"]), enabled)
+                    if not enabled:
+                        self.assertIn("error", request(client, "tools/call"))
+            with patch.dict(os.environ, XDG_RUNTIME_DIR=directory + "/next-boot"):
+                self.assertEqual(tools.selected(), [])
 
     def test_local(self):
         self.check_adapter("local")
@@ -62,7 +120,8 @@ class CockpitTests(unittest.TestCase):
         self.check_adapter("skills")
 
     def check_adapter(self, name):
-        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, XDG_STATE_HOME=directory):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, XDG_STATE_HOME=directory, XDG_RUNTIME_DIR=directory):
+            tools.set_selection([name])
             cmd = ["/usr/bin/python3", "-B", str(tools.BASE / "relay.py"), tools.key(), name, "codex"]
             with sp.Popen(cmd, stdin=sp.PIPE, stdout=sp.PIPE, text=True) as server:
                 def request(method, params, ident=1):

@@ -250,30 +250,28 @@ def frame():
              section("LOCAL" if AGENT == "claude-cursed" else "USAGE",
                      "Ollama" if AGENT == "claude-cursed" else
                      "left   reset" if AGENT == "codex" else "Claude"), *metrics(), *gap]
-    services = CACHE / (tools.key() + ".health-v3")
-    info = read(services)
-    if NOW - info.get("time", 0) >= 10:
-        info = {"time": NOW, "rows": list(tools.health())}
-        cache(services, info)
-    lines.append(section("DEV TOOLS", "* next     MCP" if WIDTH >= 36 else "* next"))
-    for name, status, enabled, link in info["rows"]:
+    lines.append(section("DEV TOOLS", "This project"))
+    for name, status, _, link in tools.health():
         label = {"coderabbit": "CodeRabbit", "semgrep": "Semgrep", "zap": "ZAP",
                  "playwright": "Playwright",
                  "sonarqube": "SonarQube", "skills": "Skills", "local": "Local"}.get(name, name)
-        if WIDTH < 25:
-            status = {"CLI ready": "ready", "CLI missing": "missing", "available": "ready"}.get(status, status)
-        color = DIM if status in ("missing", "closed", "stopped", "CLI missing") else GREEN
-        if status in ("failed", "unreachable"):
-            color = RED
-        marker = row(" * " if enabled else "   ", GOLD)
-        if WIDTH >= 36:
-            link_color = GREEN if link == "connected" else RED if link == "error" else DIM
-            lines.append(marker + row(label.ljust(WIDTH-26)) + row(f"{status:>12}", color)
-                         + row(f"{link:>10}", link_color))
-        elif WIDTH >= 24:
-            lines.append(marker + row(label.ljust(WIDTH-16)) + row(f"{status:>12}", color))
-        else:
-            lines.append(row(f"{'*' if enabled else ' '}{label} {status}", color))
+        availability, state = tools.display_status(name, status, link)
+        color = GREEN if state == "On" else GOLD if state == "..." else DIM
+        value = tools.format_state(state) if state == "Failed" else row(state, color)
+        gap_width = 2 if WIDTH >= 34 else 1
+        state_width = 6 if WIDTH >= 32 else max(3, len(state))
+        name_width = WIDTH - 1 - 13 - gap_width - state_width
+        if WIDTH < 29 or name_width <= len(label):
+            lines.append(row(" " + label))
+            name_width = max(0, name_width)
+            if WIDTH < 1 + 13 + gap_width + state_width:
+                lines.append(row(" " + availability, DIM))
+                lines.append(" " + value)
+                continue
+            label = ""
+        lines.append(row(" " + label.ljust(name_width)) +
+                     row(availability.rjust(13), TEXT if availability == "Available" else DIM) +
+                     " " * (gap_width + state_width - len(state)) + value)
     tasks = tools.state() / "tasks.md"
     todo = tasks.read_text().splitlines() if tasks.exists() else []
     done = sum(t.startswith("- [x]") for t in todo)
@@ -288,9 +286,11 @@ def frame():
     return lines
 
 
-def paint(lines, clear=False):
+def paint(lines, clear=False, start=1):
     # Absolute rows cannot scroll the pane if it shrinks mid-frame.
-    screen = "".join(f"\033[{i};1H{line}\033[K" for i, line in enumerate(lines, 1))
+    dots = "." * (1 + int(time.time() * 2) % 3)
+    screen = "".join(f"\033[{i};1H{line}\033[K" for i, line in enumerate(lines, start))
+    screen = screen.replace(row("...", GOLD), row(dots.ljust(3), GOLD))
     print(screen + ("\033[J" if clear else ""), end="", flush=True)
 
 
@@ -309,9 +309,12 @@ else:
     paint(lines, clear=True)
     if "--animate" in sys.argv and AGENT.startswith("claude") and sys.stdout.isatty():
         size = os.get_terminal_size()
+        connecting = [(i, line) for i, line in enumerate(lines, 1) if row("...", GOLD) in line]
         for _ in range(7):
             time.sleep(.25)
             if os.get_terminal_size() != size:
                 break
             art = buddy.render(AGENT, WIDTH, HEIGHT, int(time.time() * 4))
             paint(art)
+            for i, line in connecting:
+                paint([line], start=i)
